@@ -35,3 +35,16 @@ Il manque actuellement 3 secrets applicatifs nécessaires à notre plateforme :
 - RESEND_API_KEY → nécessaire pour l’envoi d’e-mails.
 - EMAIL_FROM → adresse expéditrice des e-mails.
 1. Ne modifie pas les secrets existants
+
+
+---------------------------------------
+supabase db query --remote "SELECT title, slug, status FROM public.events ORDER BY created_at DESC;"
+supabase db query --remote "SELECT title, slug, status FROM public.activities ORDER BY created_at DESC;"
+supabase db query --remote "SELECT title, slug, status FROM public.trainings ORDER BY created_at DESC;"
+
+
+supabase db query --remote --file .\supabase\seed.sql
+
+
+
+
