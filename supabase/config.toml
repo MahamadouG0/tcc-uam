@@ -1,0 +1,9 @@
+project_id = "tcc-uam"
+[functions.register-event]
+verify_jwt = true
+[functions.check-in]
+verify_jwt = true
+[functions.issue-certificate]
+verify_jwt = true
+[functions.send-event-email]
+verify_jwt = true

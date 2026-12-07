@@ -1,0 +1,37 @@
+#Installation de sccop
+
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+
+#1. Autoriser l'exécution du script pour votre utilisateur courant :
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+
+#2.Installer Scoop en exécutant:
+Invoke-RestMethod -Uri https://scoop.sh | Invoke-Expression
+
+scoop --version
+
+
+scoop bucket add supabase https://github.com/supabase/scoop-bucket.git
+scoop install supabase
+
+supabase --version
+
+supabase login
+#verifie la connexion:
+supabase status
+supabase projects list
+supabase link --project-ref TON_PROJECT_REF
+supabase db push
+supabase db push --remote
+
+Do you want to push these migrations to the remote database?
+y
+
+
+-------------------------------------
+Il manque actuellement 3 secrets applicatifs nécessaires à notre plateforme :
+- PUBLIC_SITE_URL → utilisé notamment pour les liens de vérification des certificats.
+- RESEND_API_KEY → nécessaire pour l’envoi d’e-mails.
+- EMAIL_FROM → adresse expéditrice des e-mails.
+1. Ne modifie pas les secrets existants
