@@ -1,499 +1,62 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
-import { Link, Routes, Route, useLocation, useNavigate, useParams } from 'react-router-dom';
-import {
-  Activity, Award, BarChart3, CalendarDays, Check, ChevronRight, ClipboardList,
-  FileBadge, LayoutDashboard, Pencil, Plus, Save, Search, Shield, Trash2, UserCog,
-  Users, X
-} from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { Button, Card, Empty, Section } from '../../components/ui/UI';
+import { Section, Card, Empty, Button } from '../../components/ui/UI';
+import {
+  Activity, Archive, Award, Bell, BookOpen, CalendarDays, CheckCircle2, ChevronLeft,
+  ClipboardList, Download, Edit3, GraduationCap, History, Plus, QrCode, RefreshCw,
+  ShieldCheck, Trash2, UserCog, Users, UsersRound, XCircle
+} from 'lucide-react';
 
-type Role = { id: string; name: string };
-type Profile = { id: string; public_id: string; display_name: string | null; email_public: string | null; city: string | null; is_public: boolean };
-type EventRow = { id: string; title: string; slug: string; description: string | null; start_at: string; end_at: string | null; location: string | null; capacity: number | null; registration_required: boolean; status: string; academic_year_id: string | null };
-type ActivityRow = { id: string; title: string; slug: string; description: string | null; category: string | null; status: string };
-type TrainingRow = { id: string; title: string; slug: string; description: string | null; duration: string | null; status: string; start_at: string | null; end_at: string | null };
+const input = 'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-tcc-pink dark:border-gray-700 dark:bg-gray-950';
+const statusLabel: Record<string,string> = { draft:'Brouillon',published:'Publié',ongoing:'En cours',completed:'Terminé',cancelled:'Annulé',postponed:'Reporté',valid:'Valide',revoked:'Révoqué',registered:'Inscrit',attended:'Présent',absent:'Absent',archived:'Archivé' };
+function label(v:any){return statusLabel[String(v)]||String(v??'—')}
+function slugify(s:string){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'')}
+function csvDownload(name:string, rows:any[]){if(!rows.length)return;const keys=Object.keys(rows[0]);const esc=(v:any)=>`"${String(v??'').replace(/"/g,'""')}"`;const csv=[keys.join(','),...rows.map(r=>keys.map(k=>esc(r[k])).join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
 
-const nav = [
-  ['/admin', 'Vue générale', LayoutDashboard],
-  ['/admin/membres', 'Membres & rôles', Users],
-  ['/admin/evenements', 'Événements', CalendarDays],
-  ['/admin/activites', 'Activités', Activity],
-  ['/admin/formations', 'Formations', Award],
-  ['/admin/participations', 'Participations', ClipboardList],
-  ['/admin/certificats', 'Certificats', FileBadge],
+export function AdminPage(){return <Routes><Route index element={<AdminHome/>}/><Route path="membres" element={<MembersAdmin/>}/><Route path="evenements" element={<EventsAdmin/>}/><Route path="evenements/:eventId/participants" element={<EventParticipantsAdmin/>}/><Route path="activites" element={<ActivitiesAdmin/>}/><Route path="formations" element={<TrainingsAdmin/>}/><Route path="formations/:trainingId/participants" element={<TrainingParticipantsAdmin/>}/><Route path="participations" element={<ParticipationsAdmin/>}/><Route path="presence" element={<PresenceAdmin/>}/><Route path="certificats" element={<CertificatesAdmin/>}/><Route path="badges" element={<BadgesAdmin/>}/><Route path="core-team" element={<CoreTeamAdmin/>}/><Route path="commissions" element={<CommissionsAdmin/>}/><Route path="benevoles" element={<VolunteersAdmin/>}/><Route path="notifications" element={<NotificationsAdmin/>}/><Route path="archives" element={<ArchivesAdmin/>}/><Route path="audit" element={<AuditAdmin/>}/><Route path="*" element={<AdminHome/>}/></Routes>}
+
+const modules=[
+ ['/admin/membres',Users,'Membres & rôles'],['/admin/evenements',CalendarDays,'Événements'],['/admin/activites',Activity,'Activités & actualités'],['/admin/formations',GraduationCap,'Formations'],['/admin/participations',ClipboardList,'Participations'],['/admin/presence',QrCode,'Contrôle de présence'],['/admin/certificats',ShieldCheck,'Certificats'],['/admin/badges',Award,'Badges'],['/admin/core-team',UsersRound,'Core Team'],['/admin/commissions',UsersRound,'Sous-commissions'],['/admin/benevoles',UserCog,'Bénévoles'],['/admin/notifications',Bell,'Notifications'],['/admin/archives',Archive,'Archives'],['/admin/audit',History,'Journal d’administration']
 ] as const;
+function AdminHome(){const [stats,setStats]=useState<Record<string,number>>({});useEffect(()=>{(async()=>{const tables=['profiles','events','activities','trainings','certificates','badges','event_registrations','event_attendances'];const out:any={};await Promise.all(tables.map(async t=>{const {count}=await supabase.from(t).select('*',{count:'exact',head:true});out[t]=count||0}));setStats(out)})()},[]);return <Section title="Administration TCC-UAM"><div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[['Membres',stats.profiles],['Événements',stats.events],['Formations',stats.trainings],['Certificats',stats.certificates],['Inscriptions',stats.event_registrations],['Présences',stats.event_attendances],['Activités',stats.activities],['Badges',stats.badges]].map(([l,n])=><Card key={l as string}><div className="text-sm text-gray-500">{l}</div><div className="mt-1 text-3xl font-black">{n??'—'}</div></Card>)}</div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{modules.map(([to,I,l])=><Link key={to} to={to}><Card className="transition hover:-translate-y-0.5 hover:shadow-md"><I className="text-tcc-pink"/><div className="mt-3 font-bold">{l}</div><div className="mt-1 text-xs text-gray-500">Gérer et consulter</div></Card></Link>)}<Link to="/scanner"><Card><QrCode className="text-tcc-pink"/><div className="mt-3 font-bold">Scanner QR</div><div className="mt-1 text-xs text-gray-500">Ouvrir le scanner de présence</div></Card></Link></div></Section>}
 
-function slugify(value: string) {
-  return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-}
-function toInputDateTime(value?: string | null) {
-  if (!value) return '';
-  const d = new Date(value);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-function Stat({ icon: Icon, label, value, to }: { icon: any; label: string; value: number; to?: string }) {
-  const content = <Card className="h-full"><Icon className="text-tcc-pink" size={22}/><div className="mt-3 text-3xl font-black">{value}</div><div className="text-sm text-gray-500">{label}</div></Card>;
-  return to ? <Link to={to} className="block">{content}</Link> : content;
-}
-function AdminLayout({ children }: { children: ReactNode }) {
-  const location = useLocation();
-  return <div className="mx-auto max-w-7xl px-4 py-6 md:flex md:gap-6">
-    <aside className="mb-6 md:mb-0 md:w-64 md:shrink-0">
-      <Card className="md:sticky md:top-24 p-3">
-        <div className="mb-3 px-3 py-2 text-xs font-bold uppercase tracking-wider text-gray-500">Administration</div>
-        <nav className="space-y-1">
-          {nav.map(([to, label, Icon]) => {
-            const active = to === '/admin' ? location.pathname === '/admin' : location.pathname.startsWith(to);
-            return <Link key={to} to={to} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${active ? 'bg-tcc-pink text-white' : 'hover:bg-gray-100 dark:hover:bg-gray-800'}`}>
-              <Icon size={18}/><span>{label}</span>
-            </Link>;
-          })}
-          <Link to="/scanner" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-800">
-            <ClipboardList size={18}/><span>Contrôle de présence</span>
-          </Link>
-        </nav>
-      </Card>
-    </aside>
-    <div className="min-w-0 flex-1">{children}</div>
-  </div>;
-}
+function AdminHeader({title,back,action}:{title:string;back?:string;action?:ReactNode}){const nav=useNavigate();return <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2">{back&&<button onClick={()=>nav(back)} className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800"><ChevronLeft size={18}/></button>}<div><h1 className="text-2xl font-black">{title}</h1></div></div>{action}</div>}
+function SearchBox({value,onChange,placeholder='Rechercher...'}:{value:string;onChange:(v:string)=>void;placeholder?:string}){return <input className={input} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/>}
+function ActionButtons({onEdit,onDelete}:{onEdit?:()=>void;onDelete?:()=>void}){return <div className="flex justify-end gap-1">{onEdit&&<button title="Modifier" onClick={onEdit} className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800"><Edit3 size={16}/></button>}{onDelete&&<button title="Supprimer" onClick={onDelete} className="rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 size={16}/></button>}</div>}
+function Modal({title,onClose,children}:{title:string;onClose:()=>void;children:ReactNode}){return <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4"><div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-900"><div className="mb-5 flex items-center justify-between"><h2 className="text-lg font-black">{title}</h2><button onClick={onClose}><XCircle/></button></div>{children}</div></div>}
 
-export function AdminPage() {
-  return <AdminLayout><Routes>
-    <Route index element={<AdminHome/>}/>
-    <Route path="membres" element={<MembersAdmin/>}/>
-    <Route path="evenements" element={<EventsAdmin/>}/>
-    <Route path="evenements/:eventId/participants" element={<EventParticipantsAdmin/>}/>
-    <Route path="activites" element={<ActivitiesAdmin/>}/>
-    <Route path="formations" element={<TrainingsAdmin/>}/>
-    <Route path="participations" element={<AttendanceAdmin/>}/>
-    <Route path="certificats" element={<CertificatesAdmin/>}/>
-    <Route path="*" element={<AdminHome/>}/>
-  </Routes></AdminLayout>;
-}
+function MembersAdmin(){const [rows,setRows]=useState<any[]>([]),[roles,setRoles]=useState<any[]>([]),[q,setQ]=useState(''),[selected,setSelected]=useState<any>(null),[userRoles,setUserRoles]=useState<any[]>([]);const load=async()=>{const [{data:p},{data:r}]=await Promise.all([supabase.from('profiles').select('*').order('created_at',{ascending:false}).limit(500),supabase.from('roles').select('*').order('name')]);setRows(p||[]);setRoles(r||[])};useEffect(()=>{load()},[]);const filtered=rows.filter(r=>`${r.display_name||''} ${r.first_name||''} ${r.last_name||''} ${r.public_id||''} ${r.email_public||''}`.toLowerCase().includes(q.toLowerCase()));async function open(r:any){setSelected(r);const {data}=await supabase.from('user_roles').select('role_id,roles(name)').eq('user_id',r.id);setUserRoles(data||[])}async function toggleRole(roleId:string,checked:boolean){if(!selected)return;if(checked)await supabase.from('user_roles').upsert({user_id:selected.id,role_id:roleId});else await supabase.from('user_roles').delete().eq('user_id',selected.id).eq('role_id',roleId);open(selected)}return <Section title=""><AdminHeader title="Membres & rôles" action={<Button onClick={()=>csvDownload('membres-tcc-uam.csv',filtered.map(r=>({public_id:r.public_id,nom:r.display_name||`${r.first_name||''} ${r.last_name||''}`.trim(),email:r.email_public||'',telephone:r.phone||'',ville:r.city||''})))}><Download size={16} className="mr-2 inline"/>Exporter</Button>}/><div className="mb-4"><SearchBox value={q} onChange={setQ} placeholder="Nom, ID public, email..."/></div><Card>{filtered.length?<div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="p-3">Membre</th><th className="p-3">ID</th><th className="p-3">Contact</th><th className="p-3">Inscription</th><th className="p-3"></th></tr></thead><tbody>{filtered.map(r=><tr key={r.id} className="border-b last:border-0"><td className="p-3 font-semibold">{r.display_name||`${r.first_name||''} ${r.last_name||''}`.trim()||'Sans nom'}</td><td className="p-3">{r.public_id}</td><td className="p-3">{r.email_public||r.phone||'—'}</td><td className="p-3">{new Date(r.joined_at||r.created_at).toLocaleDateString('fr-FR')}</td><td className="p-3 text-right"><Button onClick={()=>open(r)}>Rôles</Button></td></tr>)}</tbody></table></div>:<Empty text="Aucun membre."/>}</Card>{selected&&<Modal title={`Rôles — ${selected.display_name||selected.public_id}`} onClose={()=>setSelected(null)}><div className="space-y-3">{roles.map(role=>{const has=userRoles.some(x=>x.role_id===role.id);return <label key={role.id} className="flex items-center gap-3 rounded-xl border p-3 dark:border-gray-700"><input type="checkbox" checked={has} onChange={e=>toggleRole(role.id,e.target.checked)}/><span className="font-semibold">{role.name}</span></label>})}</div></Modal>}</Section>}
 
-function AdminHome() {
-  const [stats, setStats] = useState({ members: 0, events: 0, activities: 0, trainings: 0, registrations: 0, certificates: 0 });
-  useEffect(() => {
-    (async () => {
-      const [members, events, activities, trainings, registrations, certificates] = await Promise.all([
-        supabase.from('profiles').select('id', { count: 'exact', head: true }),
-        supabase.from('events').select('id', { count: 'exact', head: true }).is('deleted_at', null),
-        supabase.from('activities').select('id', { count: 'exact', head: true }).is('deleted_at', null),
-        supabase.from('trainings').select('id', { count: 'exact', head: true }),
-        supabase.from('event_registrations').select('id', { count: 'exact', head: true }),
-        supabase.from('certificates').select('id', { count: 'exact', head: true }),
-      ]);
-      setStats({
-        members: members.count || 0, events: events.count || 0, activities: activities.count || 0,
-        trainings: trainings.count || 0, registrations: registrations.count || 0, certificates: certificates.count || 0
-      });
-    })();
-  }, []);
-  return <Section title="Administration TCC-UAM" action={<Link to="/" className="text-sm font-semibold text-tcc-pink">Voir le site <ChevronRight className="inline" size={16}/></Link>}>
-    <div className="mb-6 rounded-2xl bg-gradient-to-r from-tcc-pink via-tcc-blue to-tcc-green p-6 text-white">
-      <div className="flex items-center gap-3"><Shield/><div><h1 className="text-2xl font-black">Centre d'administration</h1><p className="text-sm opacity-90">Gérez les membres, contenus, événements, formations et participations.</p></div></div>
-    </div>
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <Stat icon={Users} label="Membres" value={stats.members} to="/admin/membres"/>
-      <Stat icon={CalendarDays} label="Événements" value={stats.events} to="/admin/evenements"/>
-      <Stat icon={Activity} label="Activités" value={stats.activities} to="/admin/activites"/>
-      <Stat icon={Award} label="Formations" value={stats.trainings} to="/admin/formations"/>
-      <Stat icon={ClipboardList} label="Inscriptions" value={stats.registrations} to="/admin/participations"/>
-      <Stat icon={FileBadge} label="Certificats" value={stats.certificates} to="/admin/certificats"/>
-    </div>
-  </Section>;
-}
+function EventsAdmin(){const [rows,setRows]=useState<any[]>([]),[q,setQ]=useState(''),[edit,setEdit]=useState<any>(null);const load=async()=>{const {data}=await supabase.from('events').select('*').is('deleted_at',null).order('start_at',{ascending:false});setRows(data||[])};useEffect(()=>{load()},[]);async function save(form:any){const payload={...form,slug:form.slug||slugify(form.title),capacity:form.capacity?Number(form.capacity):null};if(edit?.id)await supabase.from('events').update(payload).eq('id',edit.id);else await supabase.from('events').insert(payload);setEdit(null);load()}async function del(id:string){if(confirm('Supprimer cet événement ?')){await supabase.from('events').update({deleted_at:new Date().toISOString()}).eq('id',id);load()}}const filtered=rows.filter(r=>`${r.title} ${r.location||''} ${r.status}`.toLowerCase().includes(q.toLowerCase()));return <Section title=""><AdminHeader title="Événements" action={<Button onClick={()=>setEdit({status:'draft',registration_required:true})}><Plus size={16} className="mr-2 inline"/>Nouvel événement</Button>}/><SearchBox value={q} onChange={setQ}/><div className="mt-4 space-y-3">{filtered.map(r=><Card key={r.id}><div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"><div><div className="font-bold">{r.title}</div><div className="text-sm text-gray-500">{new Date(r.start_at).toLocaleString('fr-FR')} · {r.location||'En ligne'} · {label(r.status)}</div></div><div className="flex flex-wrap gap-2"><Link to={`/admin/evenements/${r.id}/participants`}><Button>Participants</Button></Link><Button onClick={()=>setEdit(r)}>Modifier</Button><button onClick={()=>del(r.id)} className="rounded-xl p-2 text-red-600 hover:bg-red-50"><Trash2 size={18}/></button></div></div></Card>)}{!filtered.length&&<Empty text="Aucun événement."/>}</div>{edit&&<EventForm initial={edit} onClose={()=>setEdit(null)} onSave={save}/>}</Section>}
+function EventForm({initial,onClose,onSave}:{initial:any;onClose:()=>void;onSave:(v:any)=>void}){const [f,setF]=useState({...initial,start_at:initial.start_at?new Date(initial.start_at).toISOString().slice(0,16):''});const set=(k:string,v:any)=>setF((x:any)=>({...x,[k]:v}));return <Modal title={initial.id?'Modifier l’événement':'Nouvel événement'} onClose={onClose}><div className="grid gap-3 md:grid-cols-2"><label className="md:col-span-2">Titre<input className={input} value={f.title||''} onChange={e=>set('title',e.target.value)}/></label><label>Slug<input className={input} value={f.slug||''} onChange={e=>set('slug',e.target.value)}/></label><label>Statut<select className={input} value={f.status||'draft'} onChange={e=>set('status',e.target.value)}><option>draft</option><option>published</option><option>ongoing</option><option>completed</option><option>cancelled</option><option>postponed</option></select></label><label>Date/heure<input type="datetime-local" className={input} value={f.start_at||''} onChange={e=>set('start_at',e.target.value)}/></label><label>Fin<input type="datetime-local" className={input} value={f.end_at?new Date(f.end_at).toISOString().slice(0,16):''} onChange={e=>set('end_at',e.target.value)}/></label><label>Lieu<input className={input} value={f.location||''} onChange={e=>set('location',e.target.value)}/></label><label>Capacité<input type="number" className={input} value={f.capacity||''} onChange={e=>set('capacity',e.target.value)}/></label><label className="md:col-span-2">Description<textarea className={input} rows={4} value={f.description||''} onChange={e=>set('description',e.target.value)}/></label></div><div className="mt-5 flex justify-end gap-2"><button onClick={onClose} className="rounded-xl border px-4 py-2.5">Annuler</button><Button onClick={()=>onSave({...f,start_at:new Date(f.start_at).toISOString(),end_at:f.end_at?new Date(f.end_at).toISOString():null})}>Enregistrer</Button></div></Modal>}
 
-function MembersAdmin() {
-  const [rows, setRows] = useState<Profile[]>([]);
-  const [roles, setRoles] = useState<Role[]>([]);
-  const [userRoles, setUserRoles] = useState<Record<string, string[]>>({});
-  const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<Profile | null>(null);
-  const [saving, setSaving] = useState(false);
+function EventParticipantsAdmin(){const {eventId}=useParams();const [event,setEvent]=useState<any>(),[rows,setRows]=useState<any[]>([]),[q,setQ]=useState(''),[filter,setFilter]=useState('all');const load=async()=>{if(!eventId)return;const [{data:e},{data:r},{data:a}]=await Promise.all([supabase.from('events').select('*').eq('id',eventId).single(),supabase.from('event_registrations').select('*').eq('event_id',eventId).order('registered_at'),supabase.from('event_attendances').select('*').eq('event_id',eventId)]);const ids=(r||[]).map(x=>x.user_id);let profiles:any[]=[];if(ids.length){const {data}=await supabase.from('profiles').select('id,public_id,display_name,first_name,last_name,email_public,phone').in('id',ids);profiles=data||[]}const merged=(r||[]).map(reg=>({reg,profile:profiles.find(p=>p.id===reg.user_id),attendance:(a||[]).find(x=>x.registration_id===reg.id)}));setEvent(e);setRows(merged)};useEffect(()=>{load()},[eventId]);const filtered=rows.filter(x=>{const p=x.profile||{};const text=`${p.display_name||''} ${p.first_name||''} ${p.last_name||''} ${p.public_id||''} ${p.email_public||''} ${x.reg.registration_code}`.toLowerCase();const ok=text.includes(q.toLowerCase());const s=x.attendance?'attended':x.reg.status==='absent'?'absent':'registered';return ok&&(filter==='all'||filter===s)});async function check(p:any){const {error}=await supabase.rpc('check_in_participant',{p_qr_token:null,p_event_id:eventId,p_public_id:p.public_id,p_phone:null});if(error)alert(error.message);else load()}return <Section title=""><AdminHeader title={`Participants — ${event?.title||''}`} back="/admin/evenements" action={<Button onClick={()=>csvDownload('participants-evenement.csv',rows.map(x=>({public_id:x.profile?.public_id,nom:x.profile?.display_name||`${x.profile?.first_name||''} ${x.profile?.last_name||''}`.trim(),code:x.reg.registration_code,statut:x.attendance?'present':x.reg.status,inscrit_le:x.reg.registered_at,presence:x.attendance?.checked_in_at||''})))}><Download size={16} className="mr-2 inline"/>CSV</Button>}/><div className="mb-4 grid gap-3 md:grid-cols-4"><Card><div className="text-xs text-gray-500">Inscrits</div><div className="text-2xl font-black">{rows.length}</div></Card><Card><div className="text-xs text-gray-500">Présents</div><div className="text-2xl font-black">{rows.filter(x=>x.attendance).length}</div></Card><Card><div className="text-xs text-gray-500">À contrôler</div><div className="text-2xl font-black">{rows.filter(x=>!x.attendance&&x.reg.status==='registered').length}</div></Card><Card><div className="text-xs text-gray-500">Absents</div><div className="text-2xl font-black">{rows.filter(x=>x.reg.status==='absent').length}</div></Card></div><div className="mb-4 grid gap-3 md:grid-cols-[1fr_auto]"><SearchBox value={q} onChange={setQ} placeholder="Nom, ID public, email, code..."/><select className={input+' md:w-48'} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Tous</option><option value="registered">À contrôler</option><option value="attended">Présents</option><option value="absent">Absents</option></select></div><Card>{filtered.length?<div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="p-3">Participant</th><th className="p-3">Code</th><th className="p-3">Inscription</th><th className="p-3">Présence</th><th className="p-3"></th></tr></thead><tbody>{filtered.map(x=><tr key={x.reg.id} className="border-b last:border-0"><td className="p-3"><div className="font-semibold">{x.profile?.display_name||`${x.profile?.first_name||''} ${x.profile?.last_name||''}`.trim()||'—'}</div><div className="text-xs text-gray-500">{x.profile?.public_id}</div></td><td className="p-3">{x.reg.registration_code}</td><td className="p-3">{new Date(x.reg.registered_at).toLocaleString('fr-FR')}</td><td className="p-3">{x.attendance?<span className="text-green-600">Présent · {x.attendance.method}</span>:label(x.reg.status)}</td><td className="p-3 text-right">{!x.attendance&&x.reg.status==='registered'&&<Button onClick={()=>check(x.profile)}>Présent</Button>}</td></tr>)}</tbody></table></div>:<Empty text="Aucun participant."/>}</Card></Section>}
 
-  async function load() {
-    const [{ data: profiles }, { data: roleRows }, { data: ur }] = await Promise.all([
-      supabase.from('profiles').select('id,public_id,display_name,email_public,city,is_public').order('created_at', { ascending: false }).limit(500),
-      supabase.from('roles').select('id,name').order('name'),
-      supabase.from('user_roles').select('user_id,role_id'),
-    ]);
-    setRows((profiles || []) as Profile[]);
-    setRoles((roleRows || []) as Role[]);
-    const map: Record<string, string[]> = {};
-    for (const x of ur || []) {
-      const role = (roleRows || []).find((r: any) => r.id === x.role_id);
-      if (role) (map[x.user_id] ||= []).push(role.name);
-    }
-    setUserRoles(map);
-  }
-  useEffect(() => { load(); }, []);
+function ActivitiesAdmin(){const [rows,setRows]=useState<any[]>([]),[edit,setEdit]=useState<any>(null),[q,setQ]=useState('');const load=async()=>{const {data}=await supabase.from('activities').select('*').is('deleted_at',null).order('created_at',{ascending:false});setRows(data||[])};useEffect(()=>{load()},[]);async function save(f:any){const p={...f,slug:f.slug||slugify(f.title),published_at:f.status==='published'?(f.published_at||new Date().toISOString()):null};if(edit?.id)await supabase.from('activities').update(p).eq('id',edit.id);else await supabase.from('activities').insert(p);setEdit(null);load()}async function del(id:string){if(confirm('Archiver cette activité ?')){await supabase.from('activities').update({status:'archived',deleted_at:new Date().toISOString()}).eq('id',id);load()}}const filtered=rows.filter(r=>`${r.title} ${r.category||''} ${r.status}`.toLowerCase().includes(q.toLowerCase()));return <Section title=""><AdminHeader title="Activités & actualités" action={<Button onClick={()=>setEdit({status:'draft'})}><Plus size={16} className="mr-2 inline"/>Nouvelle activité</Button>}/><SearchBox value={q} onChange={setQ}/><div className="mt-4 grid gap-3 md:grid-cols-2">{filtered.map(r=><Card key={r.id}><div className="flex justify-between gap-3"><div><div className="font-bold">{r.title}</div><div className="mt-1 text-sm text-gray-500">{r.category||'Sans catégorie'} · {label(r.status)}</div></div><ActionButtons onEdit={()=>setEdit(r)} onDelete={()=>del(r.id)}/></div><p className="mt-3 line-clamp-3 text-sm text-gray-600 dark:text-gray-300">{r.description||'Aucune description.'}</p></Card>)}{!filtered.length&&<Empty text="Aucune activité."/>}</div>{edit&&<ActivityForm initial={edit} onClose={()=>setEdit(null)} onSave={save}/>}</Section>}
+function ActivityForm({initial,onClose,onSave}:{initial:any;onClose:()=>void;onSave:(v:any)=>void}){const [f,setF]=useState(initial);return <Modal title={initial.id?'Modifier l’activité':'Nouvelle activité'} onClose={onClose}><div className="space-y-3"><label>Titre<input className={input} value={f.title||''} onChange={e=>setF({...f,title:e.target.value})}/></label><label>Slug<input className={input} value={f.slug||''} onChange={e=>setF({...f,slug:e.target.value})}/></label><label>Catégorie<input className={input} value={f.category||''} onChange={e=>setF({...f,category:e.target.value})}/></label><label>Statut<select className={input} value={f.status||'draft'} onChange={e=>setF({...f,status:e.target.value})}><option value="draft">Brouillon</option><option value="published">Publié</option><option value="archived">Archivé</option></select></label><label>Description<textarea className={input} rows={7} value={f.description||''} onChange={e=>setF({...f,description:e.target.value})}/></label></div><div className="mt-5 flex justify-end"><Button onClick={()=>onSave(f)}>Enregistrer</Button></div></Modal>}
 
-  const filtered = useMemo(() => rows.filter(p => {
-    const s = `${p.public_id} ${p.display_name || ''} ${p.email_public || ''} ${p.city || ''}`.toLowerCase();
-    return s.includes(query.toLowerCase());
-  }), [rows, query]);
+function TrainingsAdmin(){const [rows,setRows]=useState<any[]>([]),[edit,setEdit]=useState<any>(null),[q,setQ]=useState('');const load=async()=>{const {data}=await supabase.from('trainings').select('*').order('created_at',{ascending:false});setRows(data||[])};useEffect(()=>{load()},[]);async function save(f:any){const p={...f,slug:f.slug||slugify(f.title)};if(edit?.id)await supabase.from('trainings').update(p).eq('id',edit.id);else await supabase.from('trainings').insert(p);setEdit(null);load()}async function del(id:string){if(confirm('Supprimer cette formation ?')){await supabase.from('trainings').delete().eq('id',id);load()}}const filtered=rows.filter(r=>`${r.title} ${r.status}`.toLowerCase().includes(q.toLowerCase()));return <Section title=""><AdminHeader title="Formations" action={<Button onClick={()=>setEdit({status:'draft'})}><Plus size={16} className="mr-2 inline"/>Nouvelle formation</Button>}/><SearchBox value={q} onChange={setQ}/><div className="mt-4 space-y-3">{filtered.map(r=><Card key={r.id}><div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between"><div><div className="font-bold">{r.title}</div><div className="text-sm text-gray-500">{r.duration||'Durée non définie'} · {label(r.status)}</div></div><div className="flex gap-2"><Link to={`/admin/formations/${r.id}/participants`}><Button>Participants</Button></Link><Button onClick={()=>setEdit(r)}>Modifier</Button><button onClick={()=>del(r.id)} className="rounded-xl p-2 text-red-600"><Trash2 size={18}/></button></div></div></Card>)}{!filtered.length&&<Empty text="Aucune formation."/>}</div>{edit&&<TrainingForm initial={edit} onClose={()=>setEdit(null)} onSave={save}/>}</Section>}
+function TrainingForm({initial,onClose,onSave}:{initial:any;onClose:()=>void;onSave:(v:any)=>void}){const [f,setF]=useState({...initial,start_at:initial.start_at?new Date(initial.start_at).toISOString().slice(0,16):'',end_at:initial.end_at?new Date(initial.end_at).toISOString().slice(0,16):''});const set=(k:string,v:any)=>setF((x:any)=>({...x,[k]:v}));return <Modal title={initial.id?'Modifier la formation':'Nouvelle formation'} onClose={onClose}><div className="grid gap-3 md:grid-cols-2"><label className="md:col-span-2">Titre<input className={input} value={f.title||''} onChange={e=>set('title',e.target.value)}/></label><label>Slug<input className={input} value={f.slug||''} onChange={e=>set('slug',e.target.value)}/></label><label>Statut<input className={input} value={f.status||'draft'} onChange={e=>set('status',e.target.value)}/></label><label>Durée<input className={input} value={f.duration||''} onChange={e=>set('duration',e.target.value)}/></label><label>Début<input type="datetime-local" className={input} value={f.start_at||''} onChange={e=>set('start_at',e.target.value)}/></label><label>Fin<input type="datetime-local" className={input} value={f.end_at||''} onChange={e=>set('end_at',e.target.value)}/></label><label className="md:col-span-2">Description<textarea className={input} rows={5} value={f.description||''} onChange={e=>set('description',e.target.value)}/></label></div><div className="mt-5 flex justify-end"><Button onClick={()=>onSave({...f,start_at:f.start_at?new Date(f.start_at).toISOString():null,end_at:f.end_at?new Date(f.end_at).toISOString():null})}>Enregistrer</Button></div></Modal>}
 
-  async function saveRoles(userId: string, selectedRoles: string[]) {
-    setSaving(true);
-    const { data: roleRows } = await supabase.from('roles').select('id,name').in('name', selectedRoles);
-    await supabase.from('user_roles').delete().eq('user_id', userId).neq('role_id', '00000000-0000-0000-0000-000000000000');
-    const payload = (roleRows || []).map((r: any) => ({ user_id: userId, role_id: r.id }));
-    const memberRole = roles.find(r => r.name === 'member');
-    if (memberRole && !selectedRoles.includes('member')) payload.push({ user_id: userId, role_id: memberRole.id });
-    if (payload.length) await supabase.from('user_roles').insert(payload);
-    await load();
-    setSelected(null);
-    setSaving(false);
-  }
+function TrainingParticipantsAdmin(){const {trainingId}=useParams();const [training,setTraining]=useState<any>(),[rows,setRows]=useState<any[]>([]),[q,setQ]=useState('');const load=async()=>{const [{data:t},{data:r}]=await Promise.all([supabase.from('trainings').select('*').eq('id',trainingId).single(),supabase.from('training_registrations').select('*').eq('training_id',trainingId)]);const ids=(r||[]).map(x=>x.user_id);let p:any[]=[];if(ids.length){const {data}=await supabase.from('profiles').select('id,public_id,display_name,first_name,last_name,email_public').in('id',ids);p=data||[]}setTraining(t);setRows((r||[]).map(x=>({...x,profile:p.find(y=>y.id===x.user_id)})))};useEffect(()=>{load()},[trainingId]);const filtered=rows.filter(x=>`${x.profile?.display_name||''} ${x.profile?.public_id||''} ${x.profile?.email_public||''}`.toLowerCase().includes(q.toLowerCase()));async function update(id:string,progress:number,status?:string){await supabase.from('training_registrations').update({progress,status:status||undefined,completed_at:progress===100?new Date().toISOString():null}).eq('id',id);load()}return <Section title=""><AdminHeader title={`Participants — ${training?.title||''}`} back="/admin/formations" action={<Button onClick={()=>csvDownload('participants-formation.csv',rows.map(x=>({public_id:x.profile?.public_id,nom:x.profile?.display_name||'',progress:x.progress,status:x.status}))) }><Download size={16} className="mr-2 inline"/>CSV</Button>}/><div className="mb-4"><SearchBox value={q} onChange={setQ} placeholder="Nom, ID public, email..."/></div><Card>{filtered.length?<div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="p-3">Participant</th><th className="p-3">Statut</th><th className="p-3">Progression</th><th className="p-3">Action</th></tr></thead><tbody>{filtered.map(x=><tr key={x.id} className="border-b"><td className="p-3"><b>{x.profile?.display_name||'—'}</b><div className="text-xs text-gray-500">{x.profile?.public_id}</div></td><td className="p-3">{label(x.status)}</td><td className="p-3">{x.progress}%</td><td className="p-3"><div className="flex gap-2"><Button onClick={()=>update(x.id,100,'completed')}>Valider</Button><select className="rounded-xl border px-2" value={x.progress} onChange={e=>update(x.id,Number(e.target.value))}><option value={0}>0%</option><option value={25}>25%</option><option value={50}>50%</option><option value={75}>75%</option><option value={100}>100%</option></select></div></td></tr>)}</tbody></table></div>:<Empty text="Aucun inscrit."/>}</Card></Section>}
 
-  return <Section title="Membres & rôles" action={<div className="relative"><Search className="absolute left-3 top-3 text-gray-400" size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher..." className="rounded-xl border bg-white py-2 pl-10 pr-3 dark:border-gray-700 dark:bg-gray-900"/></div>}>
-    <Card className="overflow-hidden p-0">
-      <div className="overflow-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-gray-50 dark:bg-gray-800"><tr><th className="p-3">Membre</th><th className="p-3">ID public</th><th className="p-3">Ville</th><th className="p-3">Rôles</th><th className="p-3 text-right">Action</th></tr></thead>
-      <tbody>{filtered.map(p=><tr key={p.id} className="border-t dark:border-gray-800"><td className="p-3"><div className="font-bold">{p.display_name || 'Sans nom'}</div><div className="text-xs text-gray-500">{p.email_public || 'Email privé'}</div></td><td className="p-3">{p.public_id}</td><td className="p-3">{p.city || '—'}</td><td className="p-3"><div className="flex flex-wrap gap-1">{(userRoles[p.id] || []).map(r=><span key={r} className="rounded-full bg-gray-100 px-2 py-1 text-xs dark:bg-gray-800">{r}</span>)}</div></td><td className="p-3 text-right"><Button onClick={()=>setSelected(p)} className="inline-flex items-center gap-2"><UserCog size={16}/>Gérer</Button></td></tr>)}</tbody></table></div>
-      {!filtered.length && <Empty text="Aucun membre trouvé."/>}
-    </Card>
-    {selected && <RoleModal profile={selected} roles={roles} current={userRoles[selected.id] || []} saving={saving} onClose={()=>setSelected(null)} onSave={v=>saveRoles(selected.id,v)}/>}
-  </Section>;
-}
+function ParticipationsAdmin(){const [rows,setRows]=useState<any[]>([]),[q,setQ]=useState('');useEffect(()=>{(async()=>{const {data}=await supabase.from('event_attendances').select('*').order('checked_in_at',{ascending:false}).limit(1000);const ids=[...new Set((data||[]).map(x=>x.user_id))];let p:any[]=[];if(ids.length){const {data:pp}=await supabase.from('profiles').select('id,public_id,display_name').in('id',ids);p=pp||[]}const ev=[...new Set((data||[]).map(x=>x.event_id))];let e:any[]=[];if(ev.length){const {data:ee}=await supabase.from('events').select('id,title').in('id',ev);e=ee||[]}setRows((data||[]).map(x=>({...x,profile:p.find(y=>y.id===x.user_id),event:e.find(y=>y.id===x.event_id)})))})()},[]);const filtered=rows.filter(x=>`${x.profile?.display_name||''} ${x.profile?.public_id||''} ${x.event?.title||''}`.toLowerCase().includes(q.toLowerCase()));return <Section title=""><AdminHeader title="Participations" action={<Button onClick={()=>csvDownload('participations-tcc-uam.csv',filtered.map(x=>({membre:x.profile?.display_name,id:x.profile?.public_id,evenement:x.event?.title,date:x.checked_in_at,mode:x.method}))) }><Download size={16} className="mr-2 inline"/>CSV</Button>}/><SearchBox value={q} onChange={setQ}/><Card className="mt-4">{filtered.length?<div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="p-3">Membre</th><th className="p-3">Événement</th><th className="p-3">Date</th><th className="p-3">Méthode</th></tr></thead><tbody>{filtered.map(x=><tr key={x.id} className="border-b"><td className="p-3">{x.profile?.display_name||'—'}<div className="text-xs text-gray-500">{x.profile?.public_id}</div></td><td className="p-3">{x.event?.title||'—'}</td><td className="p-3">{new Date(x.checked_in_at).toLocaleString('fr-FR')}</td><td className="p-3">{x.method}</td></tr>)}</tbody></table></div>:<Empty text="Aucune participation validée."/>}</Card></Section>}
 
-function RoleModal({ profile, roles, current, saving, onClose, onSave }: { profile: Profile; roles: Role[]; current: string[]; saving: boolean; onClose:()=>void; onSave:(v:string[])=>void }) {
-  const [selected, setSelected] = useState(current);
-  const toggle = (name: string) => setSelected(v => v.includes(name) ? v.filter(x=>x!==name) : [...v,name]);
-  return <Modal title={`Rôles — ${profile.display_name || profile.public_id}`} onClose={onClose}>
-    <div className="grid gap-2 sm:grid-cols-2">{roles.map(r=><label key={r.id} className="flex cursor-pointer items-center gap-3 rounded-xl border p-3 dark:border-gray-700"><input type="checkbox" checked={selected.includes(r.name)} onChange={()=>toggle(r.name)}/><span>{r.name}</span></label>)}</div>
-    <p className="mt-4 text-xs text-gray-500">Le rôle <b>member</b> est conservé automatiquement.</p>
-    <div className="mt-5 flex justify-end gap-2"><Button onClick={onClose} className="bg-gray-500">Annuler</Button><Button disabled={saving} onClick={()=>onSave(selected)}><Save className="mr-2 inline" size={16}/>{saving?'Enregistrement...':'Enregistrer'}</Button></div>
-  </Modal>;
-}
+function PresenceAdmin(){return <Section title=""><AdminHeader title="Contrôle de présence"/><Card><div className="text-center py-8"><QrCode size={54} className="mx-auto mb-4 text-tcc-pink"/><h2 className="text-xl font-black">Scanner une présence</h2><p className="mx-auto mt-2 max-w-xl text-sm text-gray-500">Utilisez le scanner pour contrôler les QR codes des participants. Le contrôle manuel est également disponible depuis chaque événement.</p><Link to="/scanner"><Button className="mt-5">Ouvrir le scanner</Button></Link></div></Card></Section>}
 
-function EventsAdmin() {
-  const empty: EventRow = { id:'', title:'', slug:'', description:'', start_at:'', end_at:null, location:'Université Abdou Moumouni', capacity:null, registration_required:true, status:'draft', academic_year_id:null };
-  const [rows,setRows]=useState<EventRow[]>([]); const [form,setForm]=useState<EventRow>(empty); const [editing,setEditing]=useState(false); const [years,setYears]=useState<any[]>([]);
-  async function load(){const [{data},{data:ys}]=await Promise.all([supabase.from('events').select('id,title,slug,description,start_at,end_at,location,capacity,registration_required,status,academic_year_id').is('deleted_at',null).order('start_at',{ascending:false}),supabase.from('academic_years').select('id,name').order('name',{ascending:false})]);setRows((data||[]) as EventRow[]);setYears(ys||[]);}
-  useEffect(()=>{load()},[]);
-  const set=(k:keyof EventRow,v:any)=>setForm(f=>({...f,[k]:v}));
-  function startNew(){setForm({...empty, academic_year_id: years.find(y=>y.is_current)?.id || years[0]?.id || null});setEditing(true)}
-  function edit(r:EventRow){setForm({...r,start_at:toInputDateTime(r.start_at),end_at:toInputDateTime(r.end_at)});setEditing(true)}
-  async function save(){const payload={title:form.title,slug:form.slug||slugify(form.title),description:form.description,start_at:new Date(form.start_at).toISOString(),end_at:form.end_at?new Date(form.end_at).toISOString():null,location:form.location,capacity:form.capacity?Number(form.capacity):null,registration_required:form.registration_required,status:form.status,academic_year_id:form.academic_year_id}; if(form.id) await supabase.from('events').update(payload).eq('id',form.id); else {const {data:u}=await supabase.auth.getUser();await supabase.from('events').insert({...payload,organizer_id:u.user?.id||null});} setEditing(false);await load();}
-  async function remove(id:string){if(!confirm('Archiver cet événement ?'))return;await supabase.from('events').update({deleted_at:new Date().toISOString(),status:'cancelled'}).eq('id',id);await load();}
-  return <Section title="Gestion des événements" action={<Button onClick={startNew}><Plus className="mr-2 inline" size={17}/>Nouvel événement</Button>}><Card className="overflow-hidden p-0"><div className="overflow-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead className="bg-gray-50 dark:bg-gray-800"><tr><th className="p-3">Événement</th><th className="p-3">Date</th><th className="p-3">Statut</th><th className="p-3">Capacité</th><th className="p-3 text-right">Actions</th></tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t dark:border-gray-800"><td className="p-3"><b>{r.title}</b><div className="text-xs text-gray-500">{r.slug}</div></td><td className="p-3">{new Date(r.start_at).toLocaleString('fr-FR')}</td><td className="p-3">{r.status}</td><td className="p-3">{r.capacity ?? 'Illimitée'}</td><td className="p-3 text-right">
-  <Link to={`/admin/evenements/${r.id}/participants`} className="mr-2 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800">
-    <Users size={15}/> Participants
-  </Link>
-  <button onClick={()=>edit(r)} className="mr-2 rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800"><Pencil size={17}/></button>
-  <button onClick={()=>remove(r.id)} className="rounded-lg p-2 text-red-500 hover:bg-red-50"><Trash2 size={17}/></button>
-</td></tr>)}</tbody></table></div>{!rows.length&&<Empty text="Aucun événement."/>}</Card>{editing&&<EventModal form={form} years={years} set={set} onClose={()=>setEditing(false)} onSave={save}/>}</Section>;
-}
+function CertificatesAdmin(){const [rows,setRows]=useState<any[]>([]),[q,setQ]=useState('');const load=async()=>{const {data}=await supabase.from('certificates').select('*').order('issued_at',{ascending:false}).limit(500);const ids=[...new Set((data||[]).map(x=>x.user_id))];let p:any[]=[];if(ids.length){const {data:pp}=await supabase.from('profiles').select('id,public_id,display_name').in('id',ids);p=pp||[]}setRows((data||[]).map(x=>({...x,profile:p.find(y=>y.id===x.user_id)})))};useEffect(()=>{load()},[]);async function toggle(r:any){await supabase.from('certificates').update({status:r.status==='valid'?'revoked':'valid'}).eq('id',r.id);load()}const f=rows.filter(r=>`${r.certificate_number} ${r.title} ${r.profile?.display_name||''} ${r.profile?.public_id||''}`.toLowerCase().includes(q.toLowerCase()));return <Section title=""><AdminHeader title="Certificats" action={<Button onClick={()=>csvDownload('certificats-tcc-uam.csv',f.map(x=>({numero:x.certificate_number,titre:x.title,membre:x.profile?.display_name,statut:x.status,date:x.issued_at}))) }><Download size={16} className="mr-2 inline"/>CSV</Button>}/><SearchBox value={q} onChange={setQ} placeholder="Numéro, titre, membre..."/><Card className="mt-4">{f.length?<div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="p-3">Certificat</th><th className="p-3">Membre</th><th className="p-3">Date</th><th className="p-3">Statut</th><th className="p-3"></th></tr></thead><tbody>{f.map(r=><tr key={r.id} className="border-b"><td className="p-3"><b>{r.certificate_number}</b><div className="text-xs text-gray-500">{r.title}</div></td><td className="p-3">{r.profile?.display_name||r.profile?.public_id||'—'}</td><td className="p-3">{new Date(r.issued_at).toLocaleDateString('fr-FR')}</td><td className="p-3">{label(r.status)}</td><td className="p-3 text-right"><Button onClick={()=>toggle(r)}>{r.status==='valid'?'Révoquer':'Réactiver'}</Button></td></tr>)}</tbody></table></div>:<Empty text="Aucun certificat."/>}</Card></Section>}
 
-function EventModal({form,years,set,onClose,onSave}:{form:EventRow;years:any[];set:(k:keyof EventRow,v:any)=>void;onClose:()=>void;onSave:()=>void}){
-  return <Modal title={form.id?'Modifier l’événement':'Nouvel événement'} onClose={onClose}><div className="grid gap-4 md:grid-cols-2">
-    <Field label="Titre" value={form.title} onChange={v=>{set('title',v);if(!form.id)set('slug',slugify(v))}}/>
-    <Field label="Slug" value={form.slug} onChange={v=>set('slug',v)}/>
-    <Field label="Début" type="datetime-local" value={form.start_at} onChange={v=>set('start_at',v)}/>
-    <Field label="Fin" type="datetime-local" value={form.end_at||''} onChange={v=>set('end_at',v||null)}/>
-    <Field label="Lieu" value={form.location||''} onChange={v=>set('location',v)}/>
-    <Field label="Capacité" type="number" value={String(form.capacity??'')} onChange={v=>set('capacity',v?Number(v):null)}/>
-    <label className="text-sm font-semibold">Statut<select value={form.status} onChange={e=>set('status',e.target.value)} className="mt-1 w-full rounded-xl border p-2.5 dark:border-gray-700 dark:bg-gray-900"><option>draft</option><option>published</option><option>ongoing</option><option>completed</option><option>cancelled</option><option>postponed</option></select></label>
-    <label className="text-sm font-semibold">Année académique<select value={form.academic_year_id||''} onChange={e=>set('academic_year_id',e.target.value||null)} className="mt-1 w-full rounded-xl border p-2.5 dark:border-gray-700 dark:bg-gray-900"><option value="">—</option>{years.map(y=><option key={y.id} value={y.id}>{y.name}</option>)}</select></label>
-    <label className="flex items-center gap-2 text-sm font-semibold md:col-span-2"><input type="checkbox" checked={form.registration_required} onChange={e=>set('registration_required',e.target.checked)}/> Inscription requise</label>
-    <label className="text-sm font-semibold md:col-span-2">Description<textarea value={form.description||''} onChange={e=>set('description',e.target.value)} rows={5} className="mt-1 w-full rounded-xl border p-3 dark:border-gray-700 dark:bg-gray-900"/></label>
-  </div><div className="mt-5 flex justify-end gap-2"><Button onClick={onClose} className="bg-gray-500">Annuler</Button><Button onClick={onSave}><Save className="mr-2 inline" size={16}/>Enregistrer</Button></div></Modal>;
-}
+function BadgesAdmin(){const [rows,setRows]=useState<any[]>([]),[edit,setEdit]=useState<any>(null);const load=async()=>{const {data}=await supabase.from('badges').select('*').order('created_at',{ascending:false});setRows(data||[])};useEffect(()=>{load()},[]);async function save(f:any){const p={...f,slug:f.slug||slugify(f.name),criteria:typeof f.criteria==='string'?JSON.parse(f.criteria||'{}'):f.criteria};if(edit?.id)await supabase.from('badges').update(p).eq('id',edit.id);else await supabase.from('badges').insert(p);setEdit(null);load()}async function del(id:string){if(confirm('Supprimer ce badge ?')){await supabase.from('badges').delete().eq('id',id);load()}}return <Section title=""><AdminHeader title="Badges" action={<Button onClick={()=>setEdit({criteria:{}})}><Plus size={16} className="mr-2 inline"/>Nouveau badge</Button>}/><div className="grid gap-3 md:grid-cols-2">{rows.map(r=><Card key={r.id}><div className="flex justify-between"><div><div className="font-bold">{r.name}</div><div className="text-sm text-gray-500">{r.description||'—'}</div></div><ActionButtons onEdit={()=>setEdit({...r,criteria:JSON.stringify(r.criteria||{},null,2)})} onDelete={()=>del(r.id)}/></div></Card>)}{!rows.length&&<Empty text="Aucun badge."/>}</div>{edit&&<Modal title={edit.id?'Modifier le badge':'Nouveau badge'} onClose={()=>setEdit(null)}><div className="space-y-3"><label>Nom<input className={input} value={edit.name||''} onChange={e=>setEdit({...edit,name:e.target.value})}/></label><label>Slug<input className={input} value={edit.slug||''} onChange={e=>setEdit({...edit,slug:e.target.value})}/></label><label>Description<textarea className={input} value={edit.description||''} onChange={e=>setEdit({...edit,description:e.target.value})}/></label><label>Critères JSON<textarea className={input} rows={6} value={typeof edit.criteria==='string'?edit.criteria:JSON.stringify(edit.criteria||{},null,2)} onChange={e=>setEdit({...edit,criteria:e.target.value})}/></label><div className="flex justify-end"><Button onClick={()=>save(edit)}>Enregistrer</Button></div></div></Modal>}</Section>}
 
-function ActivitiesAdmin(){
-  const [rows,setRows]=useState<ActivityRow[]>([]);const [form,setForm]=useState<ActivityRow>({id:'',title:'',slug:'',description:'',category:'',status:'draft'});const [editing,setEditing]=useState(false);
-  async function load(){const {data}=await supabase.from('activities').select('id,title,slug,description,category,status').is('deleted_at',null).order('created_at',{ascending:false});setRows((data||[]) as ActivityRow[])}useEffect(()=>{load()},[]);
-  async function save(){const payload={title:form.title,slug:form.slug||slugify(form.title),description:form.description,category:form.category,status:form.status,published_at:form.status==='published'?new Date().toISOString():null};if(form.id)await supabase.from('activities').update(payload).eq('id',form.id);else{const {data:u}=await supabase.auth.getUser();await supabase.from('activities').insert({...payload,author_id:u.user?.id||null})}setEditing(false);load()}
-  async function remove(id:string){if(!confirm('Archiver cette activité ?'))return;await supabase.from('activities').update({deleted_at:new Date().toISOString(),status:'archived'}).eq('id',id);load()}
-  return <Section title="Gestion des activités" action={<Button onClick={()=>{setForm({id:'',title:'',slug:'',description:'',category:'',status:'draft'});setEditing(true)}}><Plus className="mr-2 inline" size={17}/>Nouvelle activité</Button>}><Card className="overflow-hidden p-0"><table className="w-full text-left text-sm"><thead className="bg-gray-50 dark:bg-gray-800"><tr><th className="p-3">Titre</th><th className="p-3">Catégorie</th><th className="p-3">Statut</th><th className="p-3 text-right">Actions</th></tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t dark:border-gray-800"><td className="p-3"><b>{r.title}</b><div className="text-xs text-gray-500">{r.slug}</div></td><td className="p-3">{r.category||'—'}</td><td className="p-3">{r.status}</td><td className="p-3 text-right"><button onClick={()=>{setForm(r);setEditing(true)}} className="mr-2 p-2"><Pencil size={17}/></button><button onClick={()=>remove(r.id)} className="p-2 text-red-500"><Trash2 size={17}/></button></td></tr>)}</tbody></table>{!rows.length&&<Empty text="Aucune activité."/>}</Card>{editing&&<Modal title={form.id?'Modifier l’activité':'Nouvelle activité'} onClose={()=>setEditing(false)}><div className="grid gap-4 md:grid-cols-2"><Field label="Titre" value={form.title} onChange={v=>{setForm(f=>({...f,title:v,slug:f.id?f.slug:slugify(v)}))}}/><Field label="Slug" value={form.slug} onChange={v=>setForm(f=>({...f,slug:v}))}/><Field label="Catégorie" value={form.category||''} onChange={v=>setForm(f=>({...f,category:v}))}/><label className="text-sm font-semibold">Statut<select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))} className="mt-1 w-full rounded-xl border p-2.5 dark:border-gray-700 dark:bg-gray-900"><option>draft</option><option>published</option><option>archived</option></select></label><label className="text-sm font-semibold md:col-span-2">Description<textarea value={form.description||''} onChange={e=>setForm(f=>({...f,description:e.target.value}))} rows={6} className="mt-1 w-full rounded-xl border p-3 dark:border-gray-700 dark:bg-gray-900"/></label></div><div className="mt-5 flex justify-end gap-2"><Button onClick={()=>setEditing(false)} className="bg-gray-500">Annuler</Button><Button onClick={save}><Save className="mr-2 inline" size={16}/>Enregistrer</Button></div></Modal>}</Section>
-}
+function CoreTeamAdmin(){const [years,setYears]=useState<any[]>([]),[teams,setTeams]=useState<any[]>([]),[members,setMembers]=useState<any[]>([]),[editYear,setEditYear]=useState<any>(null),[editTeam,setEditTeam]=useState<any>(null);const load=async()=>{const [{data:y},{data:t},{data:m}]=await Promise.all([supabase.from('academic_years').select('*').order('name',{ascending:false}),supabase.from('core_teams').select('*').order('created_at',{ascending:false}),supabase.from('core_team_members').select('*')]);setYears(y||[]);setTeams(t||[]);setMembers(m||[])};useEffect(()=>{load()},[]);async function saveYear(f:any){if(f.id)await supabase.from('academic_years').update(f).eq('id',f.id);else await supabase.from('academic_years').insert(f);setEditYear(null);load()}async function saveTeam(f:any){if(f.id)await supabase.from('core_teams').update(f).eq('id',f.id);else await supabase.from('core_teams').insert(f);setEditTeam(null);load()}return <Section title=""><AdminHeader title="Core Team & années académiques"/><div className="grid gap-6 lg:grid-cols-2"><Card><div className="mb-4 flex items-center justify-between"><h2 className="font-black">Années académiques</h2><Button onClick={()=>setEditYear({is_current:false})}><Plus size={15} className="mr-1 inline"/>Ajouter</Button></div>{years.map(y=><div key={y.id} className="flex items-center justify-between border-b py-3"><div><b>{y.name}</b><div className="text-xs text-gray-500">{y.start_date} → {y.end_date}</div></div><button onClick={()=>setEditYear(y)} className="rounded-lg p-2"><Edit3 size={16}/></button></div>)}</Card><Card><div className="mb-4 flex items-center justify-between"><h2 className="font-black">Équipes</h2><Button onClick={()=>setEditTeam({})}><Plus size={15} className="mr-1 inline"/>Ajouter</Button></div>{teams.map(t=><div key={t.id} className="border-b py-3"><div className="flex justify-between"><div><b>{t.name}</b><div className="text-xs text-gray-500">{t.description||'—'} · {members.filter(m=>m.core_team_id===t.id).length} membre(s)</div></div><button onClick={()=>setEditTeam(t)} className="rounded-lg p-2"><Edit3 size={16}/></button></div></div>)}</Card></div>{editYear&&<Modal title="Année académique" onClose={()=>setEditYear(null)}><div className="space-y-3"><input className={input} placeholder="2026-2027" value={editYear.name||''} onChange={e=>setEditYear({...editYear,name:e.target.value})}/><input type="date" className={input} value={editYear.start_date||''} onChange={e=>setEditYear({...editYear,start_date:e.target.value})}/><input type="date" className={input} value={editYear.end_date||''} onChange={e=>setEditYear({...editYear,end_date:e.target.value})}/><label className="flex gap-2"><input type="checkbox" checked={!!editYear.is_current} onChange={e=>setEditYear({...editYear,is_current:e.target.checked})}/> Année courante</label><Button onClick={()=>saveYear(editYear)}>Enregistrer</Button></div></Modal>}{editTeam&&<Modal title="Core Team" onClose={()=>setEditTeam(null)}><div className="space-y-3"><input className={input} placeholder="Nom" value={editTeam.name||''} onChange={e=>setEditTeam({...editTeam,name:e.target.value})}/><textarea className={input} placeholder="Description" value={editTeam.description||''} onChange={e=>setEditTeam({...editTeam,description:e.target.value})}/><select className={input} value={editTeam.academic_year_id||''} onChange={e=>setEditTeam({...editTeam,academic_year_id:e.target.value})}><option value="">Année académique</option>{years.map(y=><option key={y.id} value={y.id}>{y.name}</option>)}</select><Button onClick={()=>saveTeam(editTeam)}>Enregistrer</Button></div></Modal>}</Section>}
 
-function TrainingsAdmin(){
-  const [rows,setRows]=useState<TrainingRow[]>([]);const [form,setForm]=useState<TrainingRow>({id:'',title:'',slug:'',description:'',duration:'',status:'draft',start_at:null,end_at:null});const [editing,setEditing]=useState(false);
-  async function load(){const {data}=await supabase.from('trainings').select('id,title,slug,description,duration,status,start_at,end_at').order('created_at',{ascending:false});setRows((data||[]) as TrainingRow[])}useEffect(()=>{load()},[]);
-  async function save(){const payload={title:form.title,slug:form.slug||slugify(form.title),description:form.description,duration:form.duration,status:form.status,start_at:form.start_at?new Date(form.start_at).toISOString():null,end_at:form.end_at?new Date(form.end_at).toISOString():null};if(form.id)await supabase.from('trainings').update(payload).eq('id',form.id);else await supabase.from('trainings').insert(payload);setEditing(false);load()}
-  return <Section title="Gestion des formations" action={<Button onClick={()=>{setForm({id:'',title:'',slug:'',description:'',duration:'',status:'draft',start_at:null,end_at:null});setEditing(true)}}><Plus className="mr-2 inline" size={17}/>Nouvelle formation</Button>}><Card className="overflow-hidden p-0"><div className="overflow-auto"><table className="w-full min-w-[750px] text-left text-sm"><thead className="bg-gray-50 dark:bg-gray-800"><tr><th className="p-3">Formation</th><th className="p-3">Durée</th><th className="p-3">Statut</th><th className="p-3 text-right">Action</th></tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t dark:border-gray-800"><td className="p-3"><b>{r.title}</b><div className="text-xs text-gray-500">{r.slug}</div></td><td className="p-3">{r.duration||'—'}</td><td className="p-3">{r.status}</td><td className="p-3 text-right"><button onClick={() => {
-  setForm({
-    ...r,
-    start_at: toInputDateTime(r.start_at),
-    end_at: toInputDateTime(r.end_at),
-  });
-  setEditing(true);
-}} className="p-2"><Pencil size={17}/></button></td></tr>)}</tbody></table></div>{!rows.length&&<Empty text="Aucune formation."/>}</Card>{editing&&<Modal title={form.id?'Modifier la formation':'Nouvelle formation'} onClose={()=>setEditing(false)}><div className="grid gap-4 md:grid-cols-2"><Field label="Titre" value={form.title} onChange={v=>setForm(f=>({...f,title:v,slug:f.id?f.slug:slugify(v)}))}/><Field label="Slug" value={form.slug} onChange={v=>setForm(f=>({...f,slug:v}))}/><Field label="Durée" value={form.duration||''} onChange={v=>setForm(f=>({...f,duration:v}))}/><label className="text-sm font-semibold">Statut<select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))} className="mt-1 w-full rounded-xl border p-2.5 dark:border-gray-700 dark:bg-gray-900"><option>draft</option><option>published</option><option>ongoing</option><option>completed</option><option>archived</option></select></label><Field label="Début" type="datetime-local" value={form.start_at||''} onChange={v=>setForm(f=>({...f,start_at:v||null}))}/><Field label="Fin" type="datetime-local" value={form.end_at||''} onChange={v=>setForm(f=>({...f,end_at:v||null}))}/><label className="text-sm font-semibold md:col-span-2">Description<textarea value={form.description||''} onChange={e=>setForm(f=>({...f,description:e.target.value}))} rows={6} className="mt-1 w-full rounded-xl border p-3 dark:border-gray-700 dark:bg-gray-900"/></label></div><div className="mt-5 flex justify-end gap-2"><Button onClick={()=>setEditing(false)} className="bg-gray-500">Annuler</Button><Button onClick={save}><Save className="mr-2 inline" size={16}/>Enregistrer</Button></div></Modal>}</Section>
-}
+function CommissionsAdmin(){const [rows,setRows]=useState<any[]>([]),[years,setYears]=useState<any[]>([]),[edit,setEdit]=useState<any>(null);const load=async()=>{const [{data:c},{data:y}]=await Promise.all([supabase.from('commissions').select('*').order('created_at',{ascending:false}),supabase.from('academic_years').select('*').order('name',{ascending:false})]);setRows(c||[]);setYears(y||[])};useEffect(()=>{load()},[]);async function save(f:any){if(f.id)await supabase.from('commissions').update(f).eq('id',f.id);else await supabase.from('commissions').insert(f);setEdit(null);load()}return <Section title=""><AdminHeader title="Sous-commissions" action={<Button onClick={()=>setEdit({})}><Plus size={15} className="mr-1 inline"/>Nouvelle commission</Button>}/><div className="grid gap-3 md:grid-cols-2">{rows.map(r=><Card key={r.id}><div className="flex justify-between"><div><b>{r.name}</b><p className="text-sm text-gray-500">{r.description||'—'}</p></div><button onClick={()=>setEdit(r)}><Edit3 size={16}/></button></div></Card>)}</div>{edit&&<Modal title="Commission" onClose={()=>setEdit(null)}><div className="space-y-3"><input className={input} placeholder="Nom" value={edit.name||''} onChange={e=>setEdit({...edit,name:e.target.value})}/><textarea className={input} placeholder="Description" value={edit.description||''} onChange={e=>setEdit({...edit,description:e.target.value})}/><select className={input} value={edit.academic_year_id||''} onChange={e=>setEdit({...edit,academic_year_id:e.target.value})}><option value="">Année</option>{years.map(y=><option key={y.id} value={y.id}>{y.name}</option>)}</select><Button onClick={()=>save(edit)}>Enregistrer</Button></div></Modal>}</Section>}
 
+function VolunteersAdmin(){const [rows,setRows]=useState<any[]>([]),[events,setEvents]=useState<any[]>([]),[q,setQ]=useState('');useEffect(()=>{(async()=>{const [{data:v},{data:e}]=await Promise.all([supabase.from('volunteer_assignments').select('*').order('date',{ascending:false}),supabase.from('events').select('id,title')]);const ids=[...new Set((v||[]).map(x=>x.user_id))];let p:any[]=[];if(ids.length){const {data}=await supabase.from('profiles').select('id,public_id,display_name').in('id',ids);p=data||[]}setEvents(e||[]);setRows((v||[]).map(x=>({...x,profile:p.find(y=>y.id===x.user_id)})))})()},[]);const f=rows.filter(x=>`${x.profile?.display_name||''} ${x.profile?.public_id||''} ${x.mission||''}`.toLowerCase().includes(q.toLowerCase()));return <Section title=""><AdminHeader title="Bénévoles" action={<Link to="/admin/evenements"><Button>Gérer les affectations via les événements</Button></Link>}/><SearchBox value={q} onChange={setQ}/><Card className="mt-4">{f.length?<div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="p-3">Bénévole</th><th className="p-3">Événement</th><th className="p-3">Mission</th><th className="p-3">Date</th><th className="p-3">Statut</th></tr></thead><tbody>{f.map(x=><tr key={x.id} className="border-b"><td className="p-3">{x.profile?.display_name||x.profile?.public_id||'—'}</td><td className="p-3">{events.find(e=>e.id===x.event_id)?.title||'—'}</td><td className="p-3">{x.mission||'—'}</td><td className="p-3">{x.date||'—'}</td><td className="p-3">{x.status||'—'}</td></tr>)}</tbody></table></div>:<Empty text="Aucune affectation bénévole."/>}</Card></Section>}
 
-function EventParticipantsAdmin() {
-  const { eventId } = useParams();
-  const [event, setEvent] = useState<EventRow | null>(null);
-  const [rows, setRows] = useState<any[]>([]);
-  const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<'all'|'registered'|'attended'|'absent'>('all');
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<string | null>(null);
-  const navigate = useNavigate();
+function NotificationsAdmin(){const [users,setUsers]=useState<any[]>([]),[f,setF]=useState({user_id:'',type:'announcement',title:'',message:''}),[sent,setSent]=useState(0);useEffect(()=>{supabase.from('profiles').select('id,public_id,display_name').order('display_name').limit(1000).then(({data})=>setUsers(data||[]))},[]);async function send(){if(!f.title||!f.message)return alert('Titre et message requis.');const targets=f.user_id?[f.user_id]:users.map(u=>u.id);if(!targets.length)return;const {error}=await supabase.from('notifications').insert(targets.map(user_id=>({...f,user_id})));if(error)alert(error.message);else{setSent(targets.length);setF({user_id:'',type:'announcement',title:'',message:''})}}return <Section title=""><AdminHeader title="Notifications"/><Card><div className="space-y-4"><label>Destinataire<select className={input} value={f.user_id} onChange={e=>setF({...f,user_id:e.target.value})}><option value="">Tous les membres</option>{users.map(u=><option key={u.id} value={u.id}>{u.display_name||u.public_id}</option>)}</select></label><label>Type<input className={input} value={f.type} onChange={e=>setF({...f,type:e.target.value})}/></label><label>Titre<input className={input} value={f.title} onChange={e=>setF({...f,title:e.target.value})}/></label><label>Message<textarea className={input} rows={6} value={f.message} onChange={e=>setF({...f,message:e.target.value})}/></label><Button onClick={send}><Bell size={16} className="mr-2 inline"/>Envoyer</Button>{sent>0&&<div className="text-sm text-green-600">Notification envoyée à {sent} membre(s).</div>}</div></Card></Section>}
 
-  async function load() {
-    if (!eventId) return;
-    setLoading(true);
+function ArchivesAdmin(){const [years,setYears]=useState<any[]>([]);useEffect(()=>{supabase.from('academic_years').select('*').order('name',{ascending:false}).then(({data})=>setYears(data||[]))},[]);return <Section title=""><AdminHeader title="Archives"/><Card><div className="space-y-3">{years.map(y=><div key={y.id} className="rounded-xl border p-4 dark:border-gray-700"><div className="flex items-center justify-between"><div><b>{y.name}</b><div className="text-sm text-gray-500">{y.start_date} → {y.end_date}</div></div>{y.is_current?<span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">Courante</span>:<span className="text-xs text-gray-500">Archivée</span>}</div></div>)}{!years.length&&<Empty text="Aucune année académique."/>}</div></Card></Section>}
 
-    const [{ data: eventData, error: eventError }, { data: registrations, error: regError }, { data: attendances, error: attError }] =
-      await Promise.all([
-        supabase.from('events')
-          .select('id,title,slug,description,start_at,end_at,location,capacity,registration_required,status,academic_year_id')
-          .eq('id', eventId)
-          .maybeSingle(),
-        supabase.from('event_registrations')
-          .select('id,event_id,user_id,registration_code,status,registered_at')
-          .eq('event_id', eventId)
-          .order('registered_at', { ascending: false }),
-        supabase.from('event_attendances')
-          .select('id,registration_id,user_id,checked_in_at,checked_in_by,method,status')
-          .eq('event_id', eventId)
-          .order('checked_in_at', { ascending: false }),
-      ]);
-
-    if (eventError || regError || attError) {
-      console.error(eventError || regError || attError);
-      setLoading(false);
-      return;
-    }
-
-    const regs = registrations || [];
-    const userIds = [...new Set(regs.map((r: any) => r.user_id))];
-
-    let profiles: any[] = [];
-    if (userIds.length) {
-      const { data } = await supabase
-        .from('profiles')
-        .select('id,public_id,display_name,email_public,phone,city')
-        .in('id', userIds);
-      profiles = data || [];
-    }
-
-    const profileMap = Object.fromEntries(profiles.map((p: any) => [p.id, p]));
-    const attendanceMap = Object.fromEntries((attendances || []).map((a: any) => [a.registration_id, a]));
-
-    setEvent((eventData || null) as EventRow | null);
-    setRows(regs.map((r: any) => ({
-      ...r,
-      profile: profileMap[r.user_id] || null,
-      attendance: attendanceMap[r.id] || null,
-      effective_status: attendanceMap[r.id] ? 'attended' : r.status,
-    })));
-    setLoading(false);
-  }
-
-  useEffect(() => { load(); }, [eventId]);
-
-  const filtered = useMemo(() => rows.filter(r => {
-    const haystack = `${r.profile?.public_id || ''} ${r.profile?.display_name || ''} ${r.profile?.email_public || ''} ${r.registration_code || ''}`.toLowerCase();
-    const matchesQuery = haystack.includes(q.toLowerCase());
-    const matchesFilter = filter === 'all' || r.effective_status === filter;
-    return matchesQuery && matchesFilter;
-  }), [rows, q, filter]);
-
-  const stats = useMemo(() => ({
-    total: rows.length,
-    attended: rows.filter(r => r.effective_status === 'attended').length,
-    registered: rows.filter(r => r.effective_status === 'registered').length,
-    absent: rows.filter(r => r.effective_status === 'absent').length,
-  }), [rows]);
-
-  async function markPresent(row: any) {
-    if (!row?.profile?.public_id || !eventId) return;
-    setBusy(row.id);
-    const { error } = await supabase.rpc('check_in_participant', {
-      p_qr_token: null,
-      p_event_id: eventId,
-      p_public_id: row.profile.public_id,
-      p_phone: null,
-    });
-    setBusy(null);
-
-    if (error) {
-      alert(`Impossible de valider la présence : ${error.message}`);
-      return;
-    }
-    await load();
-  }
-
-  async function exportCsv() {
-    const header = ['Nom','ID TCC-UAM','Email','Téléphone','Code inscription','Statut','Inscrit le','Présent le','Méthode'];
-    const lines = filtered.map(r => [
-      r.profile?.display_name || '',
-      r.profile?.public_id || '',
-      r.profile?.email_public || '',
-      r.profile?.phone || '',
-      r.registration_code || '',
-      r.effective_status || '',
-      r.registered_at ? new Date(r.registered_at).toLocaleString('fr-FR') : '',
-      r.attendance?.checked_in_at ? new Date(r.attendance.checked_in_at).toLocaleString('fr-FR') : '',
-      r.attendance?.method || '',
-    ]);
-    const csv = [header, ...lines]
-      .map(row => row.map((v: string) => `"${String(v).replace(/"/g, '""')}"`).join(';'))
-      .join('\n');
-    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `participants-${event?.slug || eventId}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  if (!eventId) return <Empty text="Événement introuvable."/>;
-
-  return <Section
-    title={event ? `Participants — ${event.title}` : 'Participants de l’événement'}
-    action={
-      <div className="flex flex-wrap gap-2">
-        <Button className="bg-gray-500" onClick={() => navigate('/admin/evenements')}>
-          Retour
-        </Button>
-        <Button onClick={exportCsv} disabled={!filtered.length}>
-          Exporter CSV
-        </Button>
-      </div>
-    }
-  >
-    {event && (
-      <div className="mb-6 rounded-2xl border p-4 dark:border-gray-700">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-black">{event.title}</h2>
-            <p className="text-sm text-gray-500">
-              {new Date(event.start_at).toLocaleString('fr-FR')}
-              {event.location ? ` · ${event.location}` : ''}
-            </p>
-          </div>
-          <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold dark:bg-gray-800">
-            {event.status}
-          </span>
-        </div>
-      </div>
-    )}
-
-    <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Stat icon={Users} label="Inscrits" value={stats.total}/>
-      <Stat icon={Check} label="Présents" value={stats.attended}/>
-      <Stat icon={ClipboardList} label="À contrôler" value={stats.registered}/>
-      <Stat icon={X} label="Absents" value={stats.absent}/>
-    </div>
-
-    <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-      <div className="relative w-full md:max-w-md">
-        <Search className="absolute left-3 top-3 text-gray-400" size={18}/>
-        <input
-          value={q}
-          onChange={e=>setQ(e.target.value)}
-          placeholder="Nom, ID, email ou code..."
-          className="w-full rounded-xl border py-2 pl-10 pr-3 dark:border-gray-700 dark:bg-gray-900"
-        />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {(['all','registered','attended','absent'] as const).map(v => (
-          <button
-            key={v}
-            onClick={() => setFilter(v)}
-            className={`rounded-xl px-3 py-2 text-xs font-bold ${filter===v ? 'bg-tcc-pink text-white' : 'border hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800'}`}
-          >
-            {v === 'all' ? 'Tous' : v === 'registered' ? 'À contrôler' : v === 'attended' ? 'Présents' : 'Absents'}
-          </button>
-        ))}
-      </div>
-    </div>
-
-    <Card className="overflow-hidden p-0">
-      <div className="overflow-auto">
-        <table className="w-full min-w-[1050px] text-left text-sm">
-          <thead className="bg-gray-50 dark:bg-gray-800">
-            <tr>
-              <th className="p-3">Participant</th>
-              <th className="p-3">Contact</th>
-              <th className="p-3">Code</th>
-              <th className="p-3">Inscription</th>
-              <th className="p-3">Présence</th>
-              <th className="p-3">Méthode</th>
-              <th className="p-3 text-right">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map(r => (
-              <tr key={r.id} className="border-t dark:border-gray-800">
-                <td className="p-3">
-                  <div className="font-bold">{r.profile?.display_name || 'Sans nom'}</div>
-                  <div className="text-xs text-gray-500">{r.profile?.public_id || '—'}</div>
-                </td>
-                <td className="p-3">
-                  <div>{r.profile?.email_public || '—'}</div>
-                  <div className="text-xs text-gray-500">{r.profile?.phone || ''}</div>
-                </td>
-                <td className="p-3 font-mono">{r.registration_code}</td>
-                <td className="p-3">
-                  {r.registered_at ? new Date(r.registered_at).toLocaleString('fr-FR') : '—'}
-                </td>
-                <td className="p-3">
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                    r.effective_status === 'attended'
-                      ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
-                      : r.effective_status === 'absent'
-                        ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-                        : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300'
-                  }`}>
-                    {r.effective_status === 'attended' ? 'Présent' : r.effective_status === 'absent' ? 'Absent' : 'Inscrit'}
-                  </span>
-                  {r.attendance?.checked_in_at && (
-                    <div className="mt-1 text-xs text-gray-500">
-                      {new Date(r.attendance.checked_in_at).toLocaleString('fr-FR')}
-                    </div>
-                  )}
-                </td>
-                <td className="p-3">{r.attendance?.method || '—'}</td>
-                <td className="p-3 text-right">
-                  {r.effective_status === 'registered' ? (
-                    <Button
-                      disabled={busy === r.id}
-                      onClick={() => markPresent(r)}
-                      className="inline-flex items-center gap-1"
-                    >
-                      <Check size={15}/>
-                      {busy === r.id ? 'Validation...' : 'Présent'}
-                    </Button>
-                  ) : (
-                    <span className="text-xs text-gray-500">Contrôlé</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!loading && !filtered.length && <Empty text="Aucun participant correspondant."/>}
-      {loading && <div className="p-8 text-center text-sm text-gray-500">Chargement des participants...</div>}
-    </Card>
-  </Section>;
-}
-
-function AttendanceAdmin(){
-  const [rows,setRows]=useState<any[]>([]);const [q,setQ]=useState('');
-  useEffect(()=>{supabase.from('event_attendances').select('id,checked_in_at,method,status,event_id,user_id,registration_id,profiles:profiles(public_id,display_name),events:events(title)').order('checked_in_at',{ascending:false}).limit(500).then(({data})=>setRows(data||[]))},[]);
-  const filtered=rows.filter(r=>`${r.profiles?.public_id||''} ${r.profiles?.display_name||''} ${r.events?.title||''}`.toLowerCase().includes(q.toLowerCase()));
-  return <Section title="Participations & contrôle" action={<div className="relative"><Search className="absolute left-3 top-3 text-gray-400" size={18}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher..." className="rounded-xl border py-2 pl-10 pr-3 dark:border-gray-700 dark:bg-gray-900"/></div>}><Card className="overflow-hidden p-0"><div className="overflow-auto"><table className="w-full min-w-[800px] text-left text-sm"><thead className="bg-gray-50 dark:bg-gray-800"><tr><th className="p-3">Participant</th><th className="p-3">Événement</th><th className="p-3">Date</th><th className="p-3">Méthode</th><th className="p-3">Statut</th></tr></thead><tbody>{filtered.map(r=><tr key={r.id} className="border-t dark:border-gray-800"><td className="p-3"><b>{r.profiles?.display_name||'—'}</b><div className="text-xs text-gray-500">{r.profiles?.public_id}</div></td><td className="p-3">{r.events?.title||'—'}</td><td className="p-3">{new Date(r.checked_in_at).toLocaleString('fr-FR')}</td><td className="p-3">{r.method}</td><td className="p-3">{r.status}</td></tr>)}</tbody></table></div>{!filtered.length&&<Empty text="Aucune participation enregistrée."/>}</Card></Section>
-}
-
-function CertificatesAdmin(){
-  const [rows,setRows]=useState<any[]>([]);
-  async function load(){const {data}=await supabase.from('certificates').select('id,certificate_number,title,issued_at,status,user_id,profiles:profiles(public_id,display_name)').order('issued_at',{ascending:false}).limit(500);setRows(data||[])}useEffect(()=>{load()},[]);
-  async function toggle(id:string,status:string){await supabase.from('certificates').update({status:status==='valid'?'revoked':'valid'}).eq('id',id);load()}
-  return <Section title="Certificats"><Card className="overflow-hidden p-0"><div className="overflow-auto"><table className="w-full min-w-[750px] text-left text-sm"><thead className="bg-gray-50 dark:bg-gray-800"><tr><th className="p-3">Numéro</th><th className="p-3">Membre</th><th className="p-3">Titre</th><th className="p-3">Émis le</th><th className="p-3">Statut</th><th className="p-3 text-right">Action</th></tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t dark:border-gray-800"><td className="p-3 font-mono">{r.certificate_number}</td><td className="p-3">{r.profiles?.display_name||r.profiles?.public_id||'—'}</td><td className="p-3">{r.title}</td><td className="p-3">{new Date(r.issued_at).toLocaleDateString('fr-FR')}</td><td className="p-3">{r.status}</td><td className="p-3 text-right"><button onClick={()=>toggle(r.id,r.status)} className="rounded-lg border px-3 py-1.5 text-sm">{r.status==='valid'?'Révoquer':'Réactiver'}</button></td></tr>)}</tbody></table></div>{!rows.length&&<Empty text="Aucun certificat."/>}</Card></Section>
-}
-
-function Field({label,value,onChange,type='text'}:{label:string;value:string;onChange:(v:string)=>void;type?:string}){return <label className="text-sm font-semibold">{label}<input type={type} value={value} onChange={e=>onChange(e.target.value)} className="mt-1 w-full rounded-xl border p-2.5 dark:border-gray-700 dark:bg-gray-900"/></label>}
-function Modal({title,onClose,children}:{title:string;onClose:()=>void;children:ReactNode}){return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"><div className="max-h-[90vh] w-full max-w-3xl overflow-auto rounded-2xl bg-white p-5 shadow-2xl dark:bg-gray-900"><div className="mb-5 flex items-center justify-between"><h3 className="text-xl font-black">{title}</h3><button onClick={onClose} className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800"><X size={20}/></button></div>{children}</div></div>}
+function AuditAdmin(){const [rows,setRows]=useState<any[]>([]);useEffect(()=>{supabase.from('audit_logs').select('*').order('created_at',{ascending:false}).limit(500).then(({data})=>setRows(data||[]))},[]);return <Section title=""><AdminHeader title="Journal d’administration"/><Card>{rows.length?<div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="p-3">Date</th><th className="p-3">Action</th><th className="p-3">Type</th><th className="p-3">ID</th></tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-b"><td className="p-3">{new Date(r.created_at).toLocaleString('fr-FR')}</td><td className="p-3">{r.action||'—'}</td><td className="p-3">{r.entity_type||'—'}</td><td className="p-3 font-mono text-xs">{r.entity_id||'—'}</td></tr>)}</tbody></table></div>:<Empty text="Aucune action enregistrée."/>}</Card></Section>}
