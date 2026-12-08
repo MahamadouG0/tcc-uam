@@ -1,0 +1,46 @@
+/* TCC-UAM — Nouveau thème : Campus Tech
+   Palette : Navy institutionnel + Cyan technologique + Orange énergie
+   Utiliser ce fichier après index.css pour l'override visuel.
+*/
+:root {
+  --tcc-navy: #0f172a;
+  --tcc-navy-2: #1e293b;
+  --tcc-cyan: #06b6d4;
+  --tcc-cyan-dark: #0891b2;
+  --tcc-orange: #f97316;
+  --tcc-surface: #ffffff;
+  --tcc-surface-soft: #f8fafc;
+  --tcc-border: #e2e8f0;
+  --tcc-text: #0f172a;
+  --tcc-muted: #64748b;
+}
+
+/* Les classes TCC existantes restent compatibles. */
+.text-tcc-pink { color: var(--tcc-cyan) !important; }
+.bg-tcc-pink { background-color: var(--tcc-cyan) !important; }
+.border-tcc-pink { border-color: var(--tcc-cyan) !important; }
+.text-tcc-blue { color: var(--tcc-navy) !important; }
+.bg-tcc-blue { background-color: var(--tcc-navy) !important; }
+.text-tcc-green { color: var(--tcc-orange) !important; }
+.bg-tcc-green { background-color: var(--tcc-orange) !important; }
+
+/* Boutons / liens principaux */
+a.text-tcc-pink:hover,
+button.text-tcc-pink:hover { color: var(--tcc-cyan-dark) !important; }
+
+/* Titres de section */
+h1, h2, h3 { letter-spacing: -0.02em; }
+
+/* Cartes */
+.rounded-2xl, .rounded-xl { transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+
+/* Accent discret */
+::selection { background: var(--tcc-cyan); color: #fff; }
+
+.dark {
+  --tcc-surface: #0f172a;
+  --tcc-surface-soft: #111827;
+  --tcc-border: #334155;
+  --tcc-text: #f8fafc;
+  --tcc-muted: #94a3b8;
+}
