@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Routes, Route, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity, Award, BarChart3, CalendarDays, Check, ChevronRight, ClipboardList,
   FileBadge, LayoutDashboard, Pencil, Plus, Save, Search, Shield, Trash2, UserCog,
@@ -66,6 +66,7 @@ export function AdminPage() {
     <Route index element={<AdminHome/>}/>
     <Route path="membres" element={<MembersAdmin/>}/>
     <Route path="evenements" element={<EventsAdmin/>}/>
+    <Route path="evenements/:eventId/participants" element={<EventParticipantsAdmin/>}/>
     <Route path="activites" element={<ActivitiesAdmin/>}/>
     <Route path="formations" element={<TrainingsAdmin/>}/>
     <Route path="participations" element={<AttendanceAdmin/>}/>
@@ -180,7 +181,13 @@ function EventsAdmin() {
   function edit(r:EventRow){setForm({...r,start_at:toInputDateTime(r.start_at),end_at:toInputDateTime(r.end_at)});setEditing(true)}
   async function save(){const payload={title:form.title,slug:form.slug||slugify(form.title),description:form.description,start_at:new Date(form.start_at).toISOString(),end_at:form.end_at?new Date(form.end_at).toISOString():null,location:form.location,capacity:form.capacity?Number(form.capacity):null,registration_required:form.registration_required,status:form.status,academic_year_id:form.academic_year_id}; if(form.id) await supabase.from('events').update(payload).eq('id',form.id); else {const {data:u}=await supabase.auth.getUser();await supabase.from('events').insert({...payload,organizer_id:u.user?.id||null});} setEditing(false);await load();}
   async function remove(id:string){if(!confirm('Archiver cet événement ?'))return;await supabase.from('events').update({deleted_at:new Date().toISOString(),status:'cancelled'}).eq('id',id);await load();}
-  return <Section title="Gestion des événements" action={<Button onClick={startNew}><Plus className="mr-2 inline" size={17}/>Nouvel événement</Button>}><Card className="overflow-hidden p-0"><div className="overflow-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead className="bg-gray-50 dark:bg-gray-800"><tr><th className="p-3">Événement</th><th className="p-3">Date</th><th className="p-3">Statut</th><th className="p-3">Capacité</th><th className="p-3 text-right">Actions</th></tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t dark:border-gray-800"><td className="p-3"><b>{r.title}</b><div className="text-xs text-gray-500">{r.slug}</div></td><td className="p-3">{new Date(r.start_at).toLocaleString('fr-FR')}</td><td className="p-3">{r.status}</td><td className="p-3">{r.capacity ?? 'Illimitée'}</td><td className="p-3 text-right"><button onClick={()=>edit(r)} className="mr-2 rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800"><Pencil size={17}/></button><button onClick={()=>remove(r.id)} className="rounded-lg p-2 text-red-500 hover:bg-red-50"><Trash2 size={17}/></button></td></tr>)}</tbody></table></div>{!rows.length&&<Empty text="Aucun événement."/>}</Card>{editing&&<EventModal form={form} years={years} set={set} onClose={()=>setEditing(false)} onSave={save}/>}</Section>;
+  return <Section title="Gestion des événements" action={<Button onClick={startNew}><Plus className="mr-2 inline" size={17}/>Nouvel événement</Button>}><Card className="overflow-hidden p-0"><div className="overflow-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead className="bg-gray-50 dark:bg-gray-800"><tr><th className="p-3">Événement</th><th className="p-3">Date</th><th className="p-3">Statut</th><th className="p-3">Capacité</th><th className="p-3 text-right">Actions</th></tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t dark:border-gray-800"><td className="p-3"><b>{r.title}</b><div className="text-xs text-gray-500">{r.slug}</div></td><td className="p-3">{new Date(r.start_at).toLocaleString('fr-FR')}</td><td className="p-3">{r.status}</td><td className="p-3">{r.capacity ?? 'Illimitée'}</td><td className="p-3 text-right">
+  <Link to={`/admin/evenements/${r.id}/participants`} className="mr-2 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800">
+    <Users size={15}/> Participants
+  </Link>
+  <button onClick={()=>edit(r)} className="mr-2 rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800"><Pencil size={17}/></button>
+  <button onClick={()=>remove(r.id)} className="rounded-lg p-2 text-red-500 hover:bg-red-50"><Trash2 size={17}/></button>
+</td></tr>)}</tbody></table></div>{!rows.length&&<Empty text="Aucun événement."/>}</Card>{editing&&<EventModal form={form} years={years} set={set} onClose={()=>setEditing(false)} onSave={save}/>}</Section>;
 }
 
 function EventModal({form,years,set,onClose,onSave}:{form:EventRow;years:any[];set:(k:keyof EventRow,v:any)=>void;onClose:()=>void;onSave:()=>void}){
@@ -218,6 +225,260 @@ function TrainingsAdmin(){
   });
   setEditing(true);
 }} className="p-2"><Pencil size={17}/></button></td></tr>)}</tbody></table></div>{!rows.length&&<Empty text="Aucune formation."/>}</Card>{editing&&<Modal title={form.id?'Modifier la formation':'Nouvelle formation'} onClose={()=>setEditing(false)}><div className="grid gap-4 md:grid-cols-2"><Field label="Titre" value={form.title} onChange={v=>setForm(f=>({...f,title:v,slug:f.id?f.slug:slugify(v)}))}/><Field label="Slug" value={form.slug} onChange={v=>setForm(f=>({...f,slug:v}))}/><Field label="Durée" value={form.duration||''} onChange={v=>setForm(f=>({...f,duration:v}))}/><label className="text-sm font-semibold">Statut<select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))} className="mt-1 w-full rounded-xl border p-2.5 dark:border-gray-700 dark:bg-gray-900"><option>draft</option><option>published</option><option>ongoing</option><option>completed</option><option>archived</option></select></label><Field label="Début" type="datetime-local" value={form.start_at||''} onChange={v=>setForm(f=>({...f,start_at:v||null}))}/><Field label="Fin" type="datetime-local" value={form.end_at||''} onChange={v=>setForm(f=>({...f,end_at:v||null}))}/><label className="text-sm font-semibold md:col-span-2">Description<textarea value={form.description||''} onChange={e=>setForm(f=>({...f,description:e.target.value}))} rows={6} className="mt-1 w-full rounded-xl border p-3 dark:border-gray-700 dark:bg-gray-900"/></label></div><div className="mt-5 flex justify-end gap-2"><Button onClick={()=>setEditing(false)} className="bg-gray-500">Annuler</Button><Button onClick={save}><Save className="mr-2 inline" size={16}/>Enregistrer</Button></div></Modal>}</Section>
+}
+
+
+function EventParticipantsAdmin() {
+  const { eventId } = useParams();
+  const [event, setEvent] = useState<EventRow | null>(null);
+  const [rows, setRows] = useState<any[]>([]);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<'all'|'registered'|'attended'|'absent'>('all');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const navigate = useNavigate();
+
+  async function load() {
+    if (!eventId) return;
+    setLoading(true);
+
+    const [{ data: eventData, error: eventError }, { data: registrations, error: regError }, { data: attendances, error: attError }] =
+      await Promise.all([
+        supabase.from('events')
+          .select('id,title,slug,description,start_at,end_at,location,capacity,registration_required,status,academic_year_id')
+          .eq('id', eventId)
+          .maybeSingle(),
+        supabase.from('event_registrations')
+          .select('id,event_id,user_id,registration_code,status,registered_at')
+          .eq('event_id', eventId)
+          .order('registered_at', { ascending: false }),
+        supabase.from('event_attendances')
+          .select('id,registration_id,user_id,checked_in_at,checked_in_by,method,status')
+          .eq('event_id', eventId)
+          .order('checked_in_at', { ascending: false }),
+      ]);
+
+    if (eventError || regError || attError) {
+      console.error(eventError || regError || attError);
+      setLoading(false);
+      return;
+    }
+
+    const regs = registrations || [];
+    const userIds = [...new Set(regs.map((r: any) => r.user_id))];
+
+    let profiles: any[] = [];
+    if (userIds.length) {
+      const { data } = await supabase
+        .from('profiles')
+        .select('id,public_id,display_name,email_public,phone,city')
+        .in('id', userIds);
+      profiles = data || [];
+    }
+
+    const profileMap = Object.fromEntries(profiles.map((p: any) => [p.id, p]));
+    const attendanceMap = Object.fromEntries((attendances || []).map((a: any) => [a.registration_id, a]));
+
+    setEvent((eventData || null) as EventRow | null);
+    setRows(regs.map((r: any) => ({
+      ...r,
+      profile: profileMap[r.user_id] || null,
+      attendance: attendanceMap[r.id] || null,
+      effective_status: attendanceMap[r.id] ? 'attended' : r.status,
+    })));
+    setLoading(false);
+  }
+
+  useEffect(() => { load(); }, [eventId]);
+
+  const filtered = useMemo(() => rows.filter(r => {
+    const haystack = `${r.profile?.public_id || ''} ${r.profile?.display_name || ''} ${r.profile?.email_public || ''} ${r.registration_code || ''}`.toLowerCase();
+    const matchesQuery = haystack.includes(q.toLowerCase());
+    const matchesFilter = filter === 'all' || r.effective_status === filter;
+    return matchesQuery && matchesFilter;
+  }), [rows, q, filter]);
+
+  const stats = useMemo(() => ({
+    total: rows.length,
+    attended: rows.filter(r => r.effective_status === 'attended').length,
+    registered: rows.filter(r => r.effective_status === 'registered').length,
+    absent: rows.filter(r => r.effective_status === 'absent').length,
+  }), [rows]);
+
+  async function markPresent(row: any) {
+    if (!row?.profile?.public_id || !eventId) return;
+    setBusy(row.id);
+    const { error } = await supabase.rpc('check_in_participant', {
+      p_qr_token: null,
+      p_event_id: eventId,
+      p_public_id: row.profile.public_id,
+      p_phone: null,
+    });
+    setBusy(null);
+
+    if (error) {
+      alert(`Impossible de valider la présence : ${error.message}`);
+      return;
+    }
+    await load();
+  }
+
+  async function exportCsv() {
+    const header = ['Nom','ID TCC-UAM','Email','Téléphone','Code inscription','Statut','Inscrit le','Présent le','Méthode'];
+    const lines = filtered.map(r => [
+      r.profile?.display_name || '',
+      r.profile?.public_id || '',
+      r.profile?.email_public || '',
+      r.profile?.phone || '',
+      r.registration_code || '',
+      r.effective_status || '',
+      r.registered_at ? new Date(r.registered_at).toLocaleString('fr-FR') : '',
+      r.attendance?.checked_in_at ? new Date(r.attendance.checked_in_at).toLocaleString('fr-FR') : '',
+      r.attendance?.method || '',
+    ]);
+    const csv = [header, ...lines]
+      .map(row => row.map((v: string) => `"${String(v).replace(/"/g, '""')}"`).join(';'))
+      .join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `participants-${event?.slug || eventId}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  if (!eventId) return <Empty text="Événement introuvable."/>;
+
+  return <Section
+    title={event ? `Participants — ${event.title}` : 'Participants de l’événement'}
+    action={
+      <div className="flex flex-wrap gap-2">
+        <Button className="bg-gray-500" onClick={() => navigate('/admin/evenements')}>
+          Retour
+        </Button>
+        <Button onClick={exportCsv} disabled={!filtered.length}>
+          Exporter CSV
+        </Button>
+      </div>
+    }
+  >
+    {event && (
+      <div className="mb-6 rounded-2xl border p-4 dark:border-gray-700">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-black">{event.title}</h2>
+            <p className="text-sm text-gray-500">
+              {new Date(event.start_at).toLocaleString('fr-FR')}
+              {event.location ? ` · ${event.location}` : ''}
+            </p>
+          </div>
+          <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold dark:bg-gray-800">
+            {event.status}
+          </span>
+        </div>
+      </div>
+    )}
+
+    <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Stat icon={Users} label="Inscrits" value={stats.total}/>
+      <Stat icon={Check} label="Présents" value={stats.attended}/>
+      <Stat icon={ClipboardList} label="À contrôler" value={stats.registered}/>
+      <Stat icon={X} label="Absents" value={stats.absent}/>
+    </div>
+
+    <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="relative w-full md:max-w-md">
+        <Search className="absolute left-3 top-3 text-gray-400" size={18}/>
+        <input
+          value={q}
+          onChange={e=>setQ(e.target.value)}
+          placeholder="Nom, ID, email ou code..."
+          className="w-full rounded-xl border py-2 pl-10 pr-3 dark:border-gray-700 dark:bg-gray-900"
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {(['all','registered','attended','absent'] as const).map(v => (
+          <button
+            key={v}
+            onClick={() => setFilter(v)}
+            className={`rounded-xl px-3 py-2 text-xs font-bold ${filter===v ? 'bg-tcc-pink text-white' : 'border hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800'}`}
+          >
+            {v === 'all' ? 'Tous' : v === 'registered' ? 'À contrôler' : v === 'attended' ? 'Présents' : 'Absents'}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <Card className="overflow-hidden p-0">
+      <div className="overflow-auto">
+        <table className="w-full min-w-[1050px] text-left text-sm">
+          <thead className="bg-gray-50 dark:bg-gray-800">
+            <tr>
+              <th className="p-3">Participant</th>
+              <th className="p-3">Contact</th>
+              <th className="p-3">Code</th>
+              <th className="p-3">Inscription</th>
+              <th className="p-3">Présence</th>
+              <th className="p-3">Méthode</th>
+              <th className="p-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map(r => (
+              <tr key={r.id} className="border-t dark:border-gray-800">
+                <td className="p-3">
+                  <div className="font-bold">{r.profile?.display_name || 'Sans nom'}</div>
+                  <div className="text-xs text-gray-500">{r.profile?.public_id || '—'}</div>
+                </td>
+                <td className="p-3">
+                  <div>{r.profile?.email_public || '—'}</div>
+                  <div className="text-xs text-gray-500">{r.profile?.phone || ''}</div>
+                </td>
+                <td className="p-3 font-mono">{r.registration_code}</td>
+                <td className="p-3">
+                  {r.registered_at ? new Date(r.registered_at).toLocaleString('fr-FR') : '—'}
+                </td>
+                <td className="p-3">
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                    r.effective_status === 'attended'
+                      ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
+                      : r.effective_status === 'absent'
+                        ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+                        : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300'
+                  }`}>
+                    {r.effective_status === 'attended' ? 'Présent' : r.effective_status === 'absent' ? 'Absent' : 'Inscrit'}
+                  </span>
+                  {r.attendance?.checked_in_at && (
+                    <div className="mt-1 text-xs text-gray-500">
+                      {new Date(r.attendance.checked_in_at).toLocaleString('fr-FR')}
+                    </div>
+                  )}
+                </td>
+                <td className="p-3">{r.attendance?.method || '—'}</td>
+                <td className="p-3 text-right">
+                  {r.effective_status === 'registered' ? (
+                    <Button
+                      disabled={busy === r.id}
+                      onClick={() => markPresent(r)}
+                      className="inline-flex items-center gap-1"
+                    >
+                      <Check size={15}/>
+                      {busy === r.id ? 'Validation...' : 'Présent'}
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-gray-500">Contrôlé</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!loading && !filtered.length && <Empty text="Aucun participant correspondant."/>}
+      {loading && <div className="p-8 text-center text-sm text-gray-500">Chargement des participants...</div>}
+    </Card>
+  </Section>;
 }
 
 function AttendanceAdmin(){
