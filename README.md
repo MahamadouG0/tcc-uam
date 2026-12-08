@@ -52,3 +52,7 @@ Les Core Teams et données historiques utilisent les années académiques et ne 
 
 ## 8. Production
 Avant production : configurer Storage policies, emails transactionnels, domaine, Google OAuth, rate limiting, monitoring, tests E2E, CSP, sauvegardes et audit sécurité.
+
+
+### Liens de profil
+Les profils utilisent `social_links.user_id` avec les plateformes `github`, `portfolio`, `linkedin`, `facebook` et `website`. Les interfaces membre, profil, profil public et administration utilisent cette même structure.
