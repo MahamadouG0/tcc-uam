@@ -92,8 +92,8 @@
 
 
 
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+
+
 import {
   ArrowLeft,
   ArrowRight,
@@ -109,221 +109,221 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
-  UserRound,
+  Target,
+  Trophy,
   Users,
+  UserRound,
   BookOpen,
-} from 'lucide-react';
-import QRCode from 'qrcode';
-import { supabase } from '../../lib/supabase';
+  Code2,
+  Github,
+  Linkedin,
+  Mail,
+  Phone,
+  Globe,
+  BriefcaseBusiness,
+  CalendarRange,
+  Loader2,
+  AlertCircle,
+  Building2,
+  Layers3,
+  FileCheck2,
+  HeartHandshake,
+  Lightbulb,
+  Rocket,
+} from "lucide-react";
+
+import { Link, useParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+
+import { supabase } from "../../lib/supabase";
 
 /* ============================================================
    TYPES
 ============================================================ */
 
-type Profile = {
-  id: string;
-  public_id?: string | null;
-  full_name?: string | null;
-  first_name?: string | null;
-  last_name?: string | null;
-  avatar_url?: string | null;
-  bio?: string | null;
-  university?: string | null;
-  faculty?: string | null;
-  field_of_study?: string | null;
-  level?: string | null;
-  city?: string | null;
-  skills?: string[] | null;
-  is_public?: boolean | null;
-};
+type AnyRecord = Record<string, any>;
 
-type Activity = {
-  id: string;
-  title: string;
-  slug?: string | null;
-  description?: string | null;
-  image_url?: string | null;
-  category?: string | null;
-  published?: boolean | null;
-  status?: string | null;
-  created_at?: string | null;
-  published_at?: string | null;
-};
-
-type Training = {
-  id: string;
-  title: string;
-  slug?: string | null;
-  description?: string | null;
-  image_url?: string | null;
-  level?: string | null;
-  duration?: string | null;
-  published?: boolean | null;
-  status?: string | null;
-  start_at?: string | null;
-  created_at?: string | null;
-};
-
-type Event = {
-  id: string;
-  title: string;
-  slug?: string | null;
-  description?: string | null;
-  image_url?: string | null;
-  location?: string | null;
-  start_at?: string | null;
-  end_at?: string | null;
-  registration_code?: string | null;
-  published?: boolean | null;
-  status?: string | null;
-  academic_year_id?: string | null;
-  created_at?: string | null;
-};
-
-type AcademicYear = {
-  id: string;
-  name: string;
-  start_date?: string | null;
-  end_date?: string | null;
-  is_current?: boolean | null;
-};
-
-type Certificate = {
-  id: string;
-  certificate_number: string;
-  title?: string | null;
-  issued_at?: string | null;
-  status?: string | null;
-  holder_name?: string | null;
-};
-
-type CoreTeam = {
-  id: string;
-  academic_year_id: string;
-  name?: string | null;
-  description?: string | null;
-  created_at?: string | null;
-};
-
-type CoreTeamMember = {
-  id: string;
-  core_team_id: string;
-  profile_id?: string | null;
-  user_id?: string | null;
-  position?: string | null;
-  start_date?: string | null;
-  end_date?: string | null;
-  is_active?: boolean | null;
-  profile?: Profile | null;
-};
-
-/* ============================================================
-   THEME
-============================================================ */
-
-const campusTech = {
-  navy: '#0F172A',
-  cyan: '#06B6D4',
-  orange: '#F97316',
-};
+interface ActivitiesPageProps {
+  detail?: boolean;
+}
 
 /* ============================================================
    HELPERS
 ============================================================ */
 
-function formatDate(value?: string | null) {
-  if (!value) return 'Date non précisée';
+const formatDate = (value?: string | null) => {
+  if (!value) return "Date non précisée";
 
-  try {
-    return new Intl.DateTimeFormat('fr-FR', {
-      dateStyle: 'medium',
-    }).format(new Date(value));
-  } catch {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
     return value;
   }
-}
 
-function formatDateTime(value?: string | null) {
-  if (!value) return 'Date non précisée';
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+};
 
-  try {
-    return new Intl.DateTimeFormat('fr-FR', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(value));
-  } catch {
+const formatDateTime = (value?: string | null) => {
+  if (!value) return "Date non précisée";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
     return value;
   }
-}
 
-function displayName(member: Profile) {
-  if (member.full_name?.trim()) {
-    return member.full_name;
-  }
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+};
 
-  const name = `${member.first_name ?? ''} ${member.last_name ?? ''}`.trim();
+const getTitle = (item: AnyRecord) =>
+  item.title ||
+  item.name ||
+  item.label ||
+  item.nom ||
+  "Sans titre";
 
-  return name || 'Membre TCC-UAM';
-}
+const getDescription = (item: AnyRecord) =>
+  item.description ||
+  item.excerpt ||
+  item.summary ||
+  item.content ||
+  "";
+
+const getSlug = (item: AnyRecord) =>
+  item.slug ||
+  item.id ||
+  "";
+
+const getImage = (item: AnyRecord) =>
+  item.image_url ||
+  item.cover_url ||
+  item.poster_url ||
+  item.thumbnail_url ||
+  item.photo_url ||
+  "";
+
+const getStatus = (item: AnyRecord) =>
+  String(
+    item.status ||
+      item.statut ||
+      item.state ||
+      ""
+  ).toLowerCase();
+
+const isPublished = (item: AnyRecord) => {
+  const status = getStatus(item);
+
+  if (!status) return true;
+
+  return [
+    "published",
+    "publish",
+    "published",
+    "active",
+    "actif",
+    "visible",
+    "public",
+  ].includes(status);
+};
+
+const getDate = (item: AnyRecord) =>
+  item.starts_at ||
+  item.start_at ||
+  item.event_date ||
+  item.date ||
+  item.scheduled_at ||
+  item.created_at ||
+  null;
+
+const getProfileName = (profile: AnyRecord) =>
+  profile.full_name ||
+  profile.name ||
+  profile.display_name ||
+  profile.username ||
+  "Membre TCC-UAM";
+
+const getProfileId = (profile: AnyRecord) =>
+  profile.public_id ||
+  profile.member_id ||
+  profile.id ||
+  "";
+
+const getMemberRole = (profile: AnyRecord) =>
+  profile.current_role ||
+  profile.role ||
+  profile.position ||
+  profile.function ||
+  "Membre";
+
+const cleanText = (value: string, max = 180) => {
+  if (!value) return "";
+
+  const text = value
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (text.length <= max) return text;
+
+  return `${text.substring(0, max).trim()}…`;
+};
 
 /* ============================================================
-   PAGE CONTAINER
+   GENERIC UI
 ============================================================ */
 
 function PageContainer({
   children,
+  className = "",
 }: {
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {children}
-    </div>
+    <main className={`min-h-screen bg-slate-50 ${className}`}>
+      <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {children}
+      </div>
+    </main>
   );
 }
 
-/* ============================================================
-   IMPORTANT
-   App.tsx possède déjà le Header et le Footer.
-   On ne doit donc PAS en créer un deuxième ici.
-============================================================ */
-
-function PublicLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return <>{children}</>;
-}
-
-/* ============================================================
-   SECTION TITLE
-============================================================ */
-
-function SectionTitle({
+function PageHeader({
   eyebrow,
   title,
   description,
+  icon: Icon = Sparkles,
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
+  icon?: React.ElementType;
 }) {
   return (
-    <div className="mb-10 max-w-3xl">
+    <div className="mb-8">
       {eyebrow && (
-        <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-4 py-2 text-sm font-semibold text-cyan-700">
-          <Sparkles size={15} />
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-700">
+          <Icon size={14} />
           {eyebrow}
         </div>
       )}
 
-      <h1 className="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl lg:text-5xl">
+      <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
         {title}
       </h1>
 
       {description && (
-        <p className="mt-4 text-base leading-7 text-slate-600 sm:text-lg">
+        <p className="mt-3 max-w-3xl text-base leading-7 text-slate-600">
           {description}
         </p>
       )}
@@ -331,9 +331,44 @@ function SectionTitle({
   );
 }
 
-/* ============================================================
-   EMPTY STATE
-============================================================ */
+function LoadingState({
+  label = "Chargement...",
+}: {
+  label?: string;
+}) {
+  return (
+    <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
+      <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
+        <Loader2 className="animate-spin" size={20} />
+        {label}
+      </div>
+    </div>
+  );
+}
+
+function ErrorState({
+  message,
+}: {
+  message: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-700">
+      <div className="flex gap-3">
+        <AlertCircle className="mt-0.5 shrink-0" size={20} />
+
+        <div>
+          <p className="font-semibold">
+            Impossible de charger les données
+          </p>
+
+          <p className="mt-1 text-sm">
+            {message}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function EmptyState({
   icon: Icon = Search,
@@ -345,17 +380,17 @@ function EmptyState({
   description?: string;
 }) {
   return (
-    <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center">
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-        <Icon size={28} />
+    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+        <Icon size={25} />
       </div>
 
-      <h3 className="mt-5 text-lg font-bold text-slate-900">
+      <h3 className="font-semibold text-slate-900">
         {title}
       </h3>
 
       {description && (
-        <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500">
+        <p className="mx-auto mt-2 max-w-lg text-sm text-slate-500">
           {description}
         </p>
       )}
@@ -363,24 +398,46 @@ function EmptyState({
   );
 }
 
-/* ============================================================
-   LOADING
-============================================================ */
-
-function LoadingState() {
+function SectionTitle({
+  icon: Icon,
+  title,
+  description,
+  href,
+  linkLabel = "Voir tout",
+}: {
+  icon: React.ElementType;
+  title: string;
+  description?: string;
+  href?: string;
+  linkLabel?: string;
+}) {
   return (
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {[1, 2, 3].map((item) => (
-        <div
-          key={item}
-          className="animate-pulse rounded-3xl border border-slate-200 bg-white p-6"
-        >
-          <div className="h-40 rounded-2xl bg-slate-200" />
-          <div className="mt-5 h-5 w-3/4 rounded bg-slate-200" />
-          <div className="mt-3 h-4 w-full rounded bg-slate-100" />
-          <div className="mt-2 h-4 w-2/3 rounded bg-slate-100" />
+    <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+      <div>
+        <div className="flex items-center gap-2">
+          <Icon className="text-cyan-600" size={20} />
+
+          <h2 className="text-xl font-bold text-slate-900">
+            {title}
+          </h2>
         </div>
-      ))}
+
+        {description && (
+          <p className="mt-1 text-sm text-slate-500">
+            {description}
+          </p>
+        )}
+      </div>
+
+      {href && (
+        <Link
+          to={href}
+          className="inline-flex items-center gap-1 text-sm font-semibold text-cyan-700 hover:text-cyan-800"
+        >
+          {linkLabel}
+          <ArrowRight size={16} />
+        </Link>
+      )}
     </div>
   );
 }
@@ -390,243 +447,290 @@ function LoadingState() {
 ============================================================ */
 
 export function HomePage() {
-  const [events, setEvents] = useState<Event[]>([]);
-  const [activities, setActivities] = useState<Activity[]>([]);
-  const [trainings, setTrainings] = useState<Training[]>([]);
-  const [memberCount, setMemberCount] = useState(0);
+  const [stats, setStats] = useState({
+    members: 0,
+    events: 0,
+    trainings: 0,
+    activities: 0,
+  });
+
+  const [events, setEvents] = useState<AnyRecord[]>([]);
+  const [activities, setActivities] = useState<AnyRecord[]>([]);
+  const [trainings, setTrainings] = useState<AnyRecord[]>([]);
+  const [members, setMembers] = useState<AnyRecord[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function load() {
+    const load = async () => {
+      setLoading(true);
+
       const [
+        membersResult,
         eventsResult,
         activitiesResult,
         trainingsResult,
-        membersResult,
       ] = await Promise.all([
-        supabase
-          .from('events')
-          .select('*')
-          .eq('published', true)
-          .order('start_at', { ascending: true })
-          .limit(3),
-
-        supabase
-          .from('activities')
-          .select('*')
-          .eq('published', true)
-          .order('created_at', { ascending: false })
-          .limit(3),
-
-        supabase
-          .from('trainings')
-          .select('*')
-          .eq('published', true)
-          .order('created_at', { ascending: false })
-          .limit(3),
-
-        supabase
-          .from('profiles')
-          .select('*', { count: 'exact', head: true }),
+        supabase.from("profiles").select("*"),
+        supabase.from("events").select("*"),
+        supabase.from("activities").select("*"),
+        supabase.from("trainings").select("*"),
       ]);
 
-      setEvents(eventsResult.data ?? []);
-      setActivities(activitiesResult.data ?? []);
-      setTrainings(trainingsResult.data ?? []);
-      setMemberCount(membersResult.count ?? 0);
-    }
+      const membersData = membersResult.data || [];
+      const eventsData = (eventsResult.data || []).filter(isPublished);
+      const activitiesData = (activitiesResult.data || []).filter(isPublished);
+      const trainingsData = (trainingsResult.data || []).filter(isPublished);
+
+      setMembers(membersData.slice(0, 6));
+
+      setEvents(
+        [...eventsData]
+          .sort(
+            (a, b) =>
+              new Date(getDate(a) || 0).getTime() -
+              new Date(getDate(b) || 0).getTime()
+          )
+          .slice(0, 3)
+      );
+
+      setActivities(
+        [...activitiesData]
+          .sort(
+            (a, b) =>
+              new Date(getDate(b) || 0).getTime() -
+              new Date(getDate(a) || 0).getTime()
+          )
+          .slice(0, 3)
+      );
+
+      setTrainings(
+        [...trainingsData]
+          .sort(
+            (a, b) =>
+              new Date(getDate(b) || 0).getTime() -
+              new Date(getDate(a) || 0).getTime()
+          )
+          .slice(0, 3)
+      );
+
+      setStats({
+        members: membersData.length,
+        events: eventsData.length,
+        trainings: trainingsData.length,
+        activities: activitiesData.length,
+      });
+
+      setLoading(false);
+    };
 
     load();
   }, []);
 
+  if (loading) {
+    return (
+      <PageContainer>
+        <LoadingState />
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer>
-      <PublicLayout>
-        <section className="relative overflow-hidden bg-white">
-          <div className="absolute -right-32 -top-32 h-80 w-80 rounded-full bg-cyan-100 blur-3xl" />
-          <div className="absolute -bottom-32 -left-32 h-80 w-80 rounded-full bg-orange-100 blur-3xl" />
+      {/* HERO */}
+      <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-6 py-12 text-white shadow-xl sm:px-10 lg:px-14">
+        <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-cyan-500/20 blur-3xl" />
+        <div className="absolute -bottom-24 -left-10 h-64 w-64 rounded-full bg-orange-500/10 blur-3xl" />
 
-          <div className="relative mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
-            <div className="max-w-4xl">
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-4 py-2 text-sm font-semibold text-cyan-700">
-                <Sparkles size={16} />
-                Tech Campus Club — UAM
-              </div>
-
-              <h1 className="text-4xl font-black tracking-tight text-slate-950 sm:text-6xl">
-                Une communauté étudiante tournée vers la{' '}
-                <span style={{ color: campusTech.cyan }}>
-                  technologie
-                </span>
-                , l'apprentissage et l'innovation.
-              </h1>
-
-              <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600">
-                TCC-UAM rassemble les étudiants, passionnés, formateurs,
-                bénévoles et acteurs du numérique autour d'activités,
-                d'événements, de formations et de projets communautaires.
-              </p>
-
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link
-                  to="/inscription"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 font-semibold text-white"
-                  style={{ backgroundColor: campusTech.navy }}
-                >
-                  Rejoindre la communauté
-                  <ArrowRight size={18} />
-                </Link>
-
-                <Link
-                  to="/evenements"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700"
-                >
-                  Voir les événements
-                  <CalendarDays size={18} />
-                </Link>
-              </div>
-            </div>
-
-            <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                {
-                  icon: Users,
-                  value: memberCount,
-                  label: 'Membres',
-                },
-                {
-                  icon: CalendarDays,
-                  value: events.length,
-                  label: 'Événements',
-                },
-                {
-                  icon: BookOpen,
-                  value: trainings.length,
-                  label: 'Formations',
-                },
-                {
-                  icon: Sparkles,
-                  value: activities.length,
-                  label: 'Activités',
-                },
-              ].map((item) => {
-                const Icon = item.icon;
-
-                return (
-                  <div
-                    key={item.label}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-                  >
-                    <Icon size={22} className="text-cyan-600" />
-
-                    <div className="mt-4 text-3xl font-black text-slate-950">
-                      {item.value}
-                    </div>
-
-                    <div className="mt-1 text-sm text-slate-500">
-                      {item.label}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+        <div className="relative max-w-3xl">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-300">
+            <Sparkles size={14} />
+            Tech Campus Club
           </div>
-        </section>
 
-        <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <SectionTitle
-            eyebrow="Agenda"
-            title="Prochains événements"
-            description="Découvrez les prochaines activités organisées par TCC-UAM."
-          />
+          <h1 className="text-4xl font-black tracking-tight sm:text-5xl lg:text-6xl">
+            TCC-UAM
+          </h1>
 
-          {events.length === 0 ? (
-            <EmptyState
-              icon={CalendarDays}
-              title="Aucun événement à venir"
-              description="Les prochains événements seront affichés ici."
-            />
-          ) : (
-            <div className="grid gap-6 md:grid-cols-3">
-              {events.map((event) => (
-                <EventCard key={event.id} event={event} />
-              ))}
-            </div>
-          )}
+          <p className="mt-4 text-xl font-semibold text-slate-200">
+            Une communauté technologique à l’Université Abdou Moumouni.
+          </p>
 
-          <div className="mt-8">
+          <p className="mt-4 max-w-2xl leading-7 text-slate-400">
+            Un espace pour apprendre, collaborer, partager des compétences,
+            participer à des activités et développer des projets numériques.
+          </p>
+
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              to="/inscription"
+              className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-5 py-3 font-semibold text-white transition hover:bg-cyan-400"
+            >
+              Rejoindre la communauté
+              <ArrowRight size={18} />
+            </Link>
+
             <Link
               to="/evenements"
-              className="inline-flex items-center gap-2 font-semibold text-cyan-700"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-white/5 px-5 py-3 font-semibold text-white transition hover:bg-white/10"
             >
-              Voir tous les événements
-              <ArrowRight size={17} />
+              Découvrir les événements
             </Link>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="bg-white">
-          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-            <SectionTitle
-              eyebrow="TCC-UAM"
-              title="Apprendre, participer et contribuer"
-              description="Plusieurs moyens de participer à la vie numérique du campus."
-            />
+      {/* STATS */}
+      <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          {
+            label: "Membres",
+            value: stats.members,
+            icon: Users,
+          },
+          {
+            label: "Événements",
+            value: stats.events,
+            icon: CalendarDays,
+          },
+          {
+            label: "Formations",
+            value: stats.trainings,
+            icon: GraduationCap,
+          },
+          {
+            label: "Activités",
+            value: stats.activities,
+            icon: Layers3,
+          },
+        ].map((item) => {
+          const Icon = item.icon;
 
-            <div className="grid gap-6 md:grid-cols-3">
-              {[
-                {
-                  icon: Users,
-                  title: 'Communauté',
-                  text: 'Rencontrer d’autres étudiants, partager ses connaissances et développer son réseau.',
-                  to: '/communaute',
-                },
-                {
-                  icon: GraduationCap,
-                  title: 'Formations',
-                  text: 'Développer ses compétences techniques et découvrir de nouvelles technologies.',
-                  to: '/formations',
-                },
-                {
-                  icon: Award,
-                  title: 'Activités',
-                  text: 'Participer aux événements, projets et initiatives du club.',
-                  to: '/activites',
-                },
-              ].map((item) => {
-                const Icon = item.icon;
+          return (
+            <div
+              key={item.label}
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-slate-500">
+                    {item.label}
+                  </p>
 
-                return (
-                  <Link
-                    key={item.title}
-                    to={item.to}
-                    className="group rounded-3xl border border-slate-200 bg-slate-50 p-7 transition hover:-translate-y-1 hover:border-cyan-200 hover:bg-white hover:shadow-lg"
-                  >
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-cyan-600 shadow-sm">
-                      <Icon size={23} />
-                    </div>
+                  <p className="mt-1 text-3xl font-bold text-slate-900">
+                    {item.value}
+                  </p>
+                </div>
 
-                    <h3 className="mt-6 text-xl font-bold text-slate-950">
-                      {item.title}
-                    </h3>
-
-                    <p className="mt-3 text-sm leading-6 text-slate-600">
-                      {item.text}
-                    </p>
-
-                    <div className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700">
-                      Découvrir
-                      <ChevronRight
-                        size={16}
-                        className="transition group-hover:translate-x-1"
-                      />
-                    </div>
-                  </Link>
-                );
-              })}
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600">
+                  <Icon size={22} />
+                </div>
+              </div>
             </div>
+          );
+        })}
+      </section>
+
+      {/* EVENTS */}
+      <section className="mt-12">
+        <SectionTitle
+          icon={CalendarDays}
+          title="Prochains événements"
+          description="Découvrez les prochaines activités de la communauté."
+          href="/evenements"
+        />
+
+        {events.length === 0 ? (
+          <EmptyState
+            icon={CalendarDays}
+            title="Aucun événement"
+            description="Les prochains événements seront affichés ici."
+          />
+        ) : (
+          <div className="grid gap-5 md:grid-cols-3">
+            {events.map((event) => (
+              <EventCard key={event.id} event={event} />
+            ))}
           </div>
-        </section>
-      </PublicLayout>
+        )}
+      </section>
+
+      {/* ACTIVITIES */}
+      <section className="mt-12">
+        <SectionTitle
+          icon={Layers3}
+          title="Activités"
+          description="Les dernières activités de TCC-UAM."
+          href="/activites"
+        />
+
+        {activities.length === 0 ? (
+          <EmptyState
+            icon={Layers3}
+            title="Aucune activité"
+          />
+        ) : (
+          <div className="grid gap-5 md:grid-cols-3">
+            {activities.map((activity) => (
+              <ActivityCard
+                key={activity.id}
+                activity={activity}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* TRAININGS */}
+      <section className="mt-12">
+        <SectionTitle
+          icon={GraduationCap}
+          title="Formations"
+          description="Développez vos compétences avec la communauté."
+          href="/formations"
+        />
+
+        {trainings.length === 0 ? (
+          <EmptyState
+            icon={GraduationCap}
+            title="Aucune formation"
+          />
+        ) : (
+          <div className="grid gap-5 md:grid-cols-3">
+            {trainings.map((training) => (
+              <TrainingCard
+                key={training.id}
+                training={training}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* COMMUNITY */}
+      <section className="mt-12">
+        <SectionTitle
+          icon={Users}
+          title="Notre communauté"
+          description="Des étudiants et passionnés du numérique réunis autour de la technologie."
+          href="/communaute"
+        />
+
+        {members.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="La communauté sera bientôt visible"
+          />
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {members.map((member) => (
+              <MemberCard
+                key={member.id}
+                member={member}
+              />
+            ))}
+          </div>
+        )}
+      </section>
     </PageContainer>
   );
 }
@@ -635,49 +739,142 @@ export function HomePage() {
    EVENT CARD
 ============================================================ */
 
-function EventCard({ event }: { event: Event }) {
+function EventCard({
+  event,
+}: {
+  event: AnyRecord;
+}) {
+  const slug = getSlug(event);
+
   return (
     <Link
-      to={`/evenements/${event.slug || event.id}`}
-      className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+      to={`/evenements/${slug}`}
+      className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
     >
-      {event.image_url ? (
-        <img
-          src={event.image_url}
-          alt={event.title}
-          className="h-48 w-full object-cover"
-        />
-      ) : (
-        <div className="flex h-48 items-center justify-center bg-slate-900 text-cyan-400">
-          <CalendarDays size={42} />
-        </div>
-      )}
+      <div className="relative h-44 overflow-hidden bg-slate-100">
+        {getImage(event) ? (
+          <img
+            src={getImage(event)}
+            alt={getTitle(event)}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center bg-gradient-to-br from-slate-900 to-cyan-900 text-white">
+            <CalendarDays size={42} />
+          </div>
+        )}
+      </div>
 
-      <div className="p-6">
-        <div className="flex items-center gap-2 text-xs font-semibold text-cyan-700">
+      <div className="p-5">
+        <div className="mb-3 flex items-center gap-2 text-xs font-medium text-cyan-700">
           <CalendarDays size={14} />
-          {formatDateTime(event.start_at)}
+          {formatDate(getDate(event))}
         </div>
 
-        <h3 className="mt-3 line-clamp-2 text-lg font-bold text-slate-950">
-          {event.title}
+        <h3 className="line-clamp-2 font-bold text-slate-900">
+          {getTitle(event)}
         </h3>
 
         <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-500">
-          {event.description || 'Découvrez cet événement TCC-UAM.'}
+          {cleanText(getDescription(event), 130)}
         </p>
 
-        {event.location && (
-          <div className="mt-3 flex items-center gap-2 text-sm text-slate-500">
-            <MapPin size={15} />
-            <span>{event.location}</span>
+        <div className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-cyan-700">
+          Voir l'événement
+          <ChevronRight size={16} />
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+/* ============================================================
+   ACTIVITY CARD
+============================================================ */
+
+function ActivityCard({
+  activity,
+}: {
+  activity: AnyRecord;
+}) {
+  const slug = getSlug(activity);
+
+  return (
+    <Link
+      to={`/activites/${slug}`}
+      className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+    >
+      <div className="h-40 overflow-hidden bg-slate-100">
+        {getImage(activity) ? (
+          <img
+            src={getImage(activity)}
+            alt={getTitle(activity)}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center bg-gradient-to-br from-cyan-700 to-slate-900 text-white">
+            <Layers3 size={40} />
           </div>
         )}
+      </div>
 
-        <div className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
-          Voir l'événement
-          <ArrowRight size={16} />
+      <div className="p-5">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-cyan-700">
+          Activité
+        </p>
+
+        <h3 className="font-bold text-slate-900">
+          {getTitle(activity)}
+        </h3>
+
+        <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-500">
+          {cleanText(getDescription(activity), 140)}
+        </p>
+
+        <div className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-cyan-700">
+          Découvrir
+          <ChevronRight size={16} />
         </div>
+      </div>
+    </Link>
+  );
+}
+
+/* ============================================================
+   TRAINING CARD
+============================================================ */
+
+function TrainingCard({
+  training,
+}: {
+  training: AnyRecord;
+}) {
+  const slug = getSlug(training);
+
+  return (
+    <Link
+      to={`/formations/${slug}`}
+      className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+    >
+      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+        <GraduationCap size={24} />
+      </div>
+
+      <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-orange-600">
+        Formation
+      </p>
+
+      <h3 className="mt-1 font-bold text-slate-900">
+        {getTitle(training)}
+      </h3>
+
+      <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-500">
+        {cleanText(getDescription(training), 150)}
+      </p>
+
+      <div className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-orange-600">
+        Voir la formation
+        <ChevronRight size={16} />
       </div>
     </Link>
   );
@@ -688,115 +885,123 @@ function EventCard({ event }: { event: Event }) {
 ============================================================ */
 
 export function CommunityPage() {
-  const [members, setMembers] = useState<Profile[]>([]);
+  const [members, setMembers] = useState<AnyRecord[]>([]);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    async function loadMembers() {
+    const loadMembers = async () => {
       setLoading(true);
+      setError("");
 
       const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('full_name', { ascending: true })
-        .limit(1000);
+        .from("profiles")
+        .select("*");
 
       if (error) {
-        console.error('Erreur chargement membres:', error);
+        console.error("Community profiles error:", error);
+        setError(error.message);
         setMembers([]);
       } else {
-        setMembers(data ?? []);
+        setMembers(data || []);
       }
 
       setLoading(false);
-    }
+    };
 
     loadMembers();
   }, []);
 
   const filteredMembers = useMemo(() => {
-    const value = search.trim().toLowerCase();
+    const value = search.toLowerCase().trim();
 
-    if (!value) {
-      return members;
-    }
+    if (!value) return members;
 
-    return members.filter((member) =>
-      [
-        displayName(member),
+    return members.filter((member) => {
+      const content = [
+        getProfileName(member),
         member.public_id,
+        member.email,
         member.university,
-        member.faculty,
         member.field_of_study,
-        member.level,
-        member.city,
-        ...(member.skills ?? []),
+        getMemberRole(member),
       ]
         .filter(Boolean)
-        .some((field) =>
-          String(field).toLowerCase().includes(value)
-        )
-    );
+        .join(" ")
+        .toLowerCase();
+
+      return content.includes(value);
+    });
   }, [members, search]);
 
   return (
     <PageContainer>
-      <PublicLayout>
-        <section className="bg-white">
-          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-            <SectionTitle
-              eyebrow="Notre communauté"
-              title="Une communauté ouverte et collaborative"
-              description="Découvrez tous les membres de la communauté TCC-UAM et leurs profils publics."
-            />
+      <PageHeader
+        eyebrow="Communauté"
+        title="Notre communauté"
+        description="Découvrez les membres de la communauté Tech Campus Club de l’Université Abdou Moumouni."
+        icon={Users}
+      />
 
-            <div className="mb-8 flex max-w-xl items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <Search size={19} className="text-slate-400" />
+      <div className="mb-7 rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="relative">
+          <Search
+            size={19}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+          />
 
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Rechercher un membre..."
-                className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
-              />
-            </div>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Rechercher un membre..."
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100"
+          />
+        </div>
+      </div>
 
-            {loading ? (
-              <LoadingState />
-            ) : filteredMembers.length === 0 ? (
-              <EmptyState
-                icon={Users}
-                title="Aucun membre trouvé"
-                description={
-                  members.length === 0
-                    ? 'Aucun profil n’est actuellement accessible depuis la base publique.'
-                    : 'Aucun membre ne correspond à votre recherche.'
-                }
-              />
-            ) : (
-              <>
-                <div className="mb-5 text-sm text-slate-500">
-                  <strong className="text-slate-900">
-                    {filteredMembers.length}
-                  </strong>{' '}
-                  membre(s) affiché(s)
-                </div>
+      {loading && <LoadingState label="Chargement des membres..." />}
 
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {filteredMembers.map((member) => (
-                    <MemberCard
-                      key={member.id}
-                      member={member}
-                    />
-                  ))}
-                </div>
-              </>
-            )}
+      {!loading && error && (
+        <ErrorState message={error} />
+      )}
+
+      {!loading && !error && filteredMembers.length === 0 && (
+        <EmptyState
+          icon={Users}
+          title={
+            search
+              ? "Aucun membre trouvé"
+              : "Aucun membre public"
+          }
+          description={
+            search
+              ? "Essayez avec un autre nom ou identifiant."
+              : "Les membres publics apparaîtront ici."
+          }
+        />
+      )}
+
+      {!loading && !error && filteredMembers.length > 0 && (
+        <>
+          <div className="mb-5 text-sm text-slate-500">
+            <strong className="text-slate-900">
+              {filteredMembers.length}
+            </strong>{" "}
+            membre{filteredMembers.length > 1 ? "s" : ""}
           </div>
-        </section>
-      </PublicLayout>
+
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {filteredMembers.map((member) => (
+              <MemberCard
+                key={member.id}
+                member={member}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </PageContainer>
   );
 }
@@ -805,69 +1010,298 @@ export function CommunityPage() {
    MEMBER CARD
 ============================================================ */
 
-function MemberCard({ member }: { member: Profile }) {
+function MemberCard({
+  member,
+}: {
+  member: AnyRecord;
+}) {
+  const publicId = getProfileId(member);
+
   return (
     <Link
-      to={`/membres/${member.public_id || member.id}`}
-      className="group rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-cyan-200 hover:shadow-lg"
+      to={`/membres/${publicId}`}
+      className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
     >
-      <div className="flex items-center gap-4">
+      <div className="flex items-start gap-4">
         {member.avatar_url ? (
           <img
             src={member.avatar_url}
-            alt={displayName(member)}
-            className="h-14 w-14 rounded-2xl object-cover"
+            alt={getProfileName(member)}
+            className="h-14 w-14 rounded-full object-cover"
           />
         ) : (
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-cyan-100 text-cyan-700">
             <UserRound size={25} />
           </div>
         )}
 
         <div className="min-w-0">
-          <h3 className="truncate font-bold text-slate-950">
-            {displayName(member)}
+          <h3 className="truncate font-bold text-slate-900">
+            {getProfileName(member)}
           </h3>
 
-          {member.public_id && (
-            <p className="mt-1 text-xs font-medium text-cyan-700">
-              {member.public_id}
-            </p>
-          )}
+          <p className="mt-1 text-sm text-cyan-700">
+            {getMemberRole(member)}
+          </p>
         </div>
       </div>
 
       <div className="mt-5 space-y-2 text-sm text-slate-500">
         {member.field_of_study && (
-          <p className="line-clamp-1">
-            {member.field_of_study}
-          </p>
-        )}
-
-        {member.level && (
-          <p className="line-clamp-1">
-            {member.level}
-          </p>
+          <div className="flex items-center gap-2">
+            <BookOpen size={15} />
+            <span className="truncate">
+              {member.field_of_study}
+            </span>
+          </div>
         )}
 
         {member.university && (
-          <p className="line-clamp-1">
-            {member.university}
-          </p>
-        )}
-
-        {member.city && (
-          <p className="line-clamp-1">
-            {member.city}
-          </p>
+          <div className="flex items-center gap-2">
+            <Building2 size={15} />
+            <span className="truncate">
+              {member.university}
+            </span>
+          </div>
         )}
       </div>
 
-      <div className="mt-5 flex items-center gap-2 text-sm font-semibold text-cyan-700">
-        Voir le profil
-        <ArrowRight size={16} />
+      <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-xs">
+        <span className="font-mono text-slate-400">
+          {member.public_id || "TCC-UAM"}
+        </span>
+
+        <span className="flex items-center gap-1 font-semibold text-cyan-700">
+          Profil
+          <ArrowRight size={14} />
+        </span>
       </div>
     </Link>
+  );
+}
+
+/* ============================================================
+   MEMBER DETAIL
+============================================================ */
+
+export function MemberPage() {
+  const { publicId } = useParams();
+
+  const [member, setMember] = useState<AnyRecord | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const loadMember = async () => {
+      setLoading(true);
+
+      let query = supabase
+        .from("profiles")
+        .select("*");
+
+      if (publicId) {
+        query = query.eq("public_id", publicId);
+      }
+
+      const { data, error } = await query.maybeSingle();
+
+      if (error) {
+        setError(error.message);
+        setMember(null);
+      } else {
+        setMember(data);
+      }
+
+      setLoading(false);
+    };
+
+    loadMember();
+  }, [publicId]);
+
+  if (loading) {
+    return (
+      <PageContainer>
+        <LoadingState />
+      </PageContainer>
+    );
+  }
+
+  if (error) {
+    return (
+      <PageContainer>
+        <ErrorState message={error} />
+      </PageContainer>
+    );
+  }
+
+  if (!member) {
+    return (
+      <PageContainer>
+        <EmptyState
+          icon={UserRound}
+          title="Membre introuvable"
+          description="Ce profil n'existe pas ou n'est pas accessible publiquement."
+        />
+      </PageContainer>
+    );
+  }
+
+  return (
+    <PageContainer>
+      <Link
+        to="/communaute"
+        className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700 hover:text-cyan-800"
+      >
+        <ArrowLeft size={17} />
+        Retour à la communauté
+      </Link>
+
+      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="h-32 bg-gradient-to-r from-slate-950 via-slate-900 to-cyan-900" />
+
+        <div className="-mt-12 px-6 pb-8 sm:px-10">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
+            {member.avatar_url ? (
+              <img
+                src={member.avatar_url}
+                alt={getProfileName(member)}
+                className="h-28 w-28 rounded-2xl border-4 border-white object-cover shadow-md"
+              />
+            ) : (
+              <div className="flex h-28 w-28 items-center justify-center rounded-2xl border-4 border-white bg-cyan-100 text-cyan-700 shadow-md">
+                <UserRound size={48} />
+              </div>
+            )}
+
+            <div className="pb-1">
+              <h1 className="text-3xl font-bold text-slate-900">
+                {getProfileName(member)}
+              </h1>
+
+              <p className="mt-1 font-medium text-cyan-700">
+                {getMemberRole(member)}
+              </p>
+
+              {member.public_id && (
+                <p className="mt-2 font-mono text-xs text-slate-400">
+                  {member.public_id}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {member.bio && (
+            <div className="mt-8 max-w-3xl">
+              <h2 className="font-semibold text-slate-900">
+                À propos
+              </h2>
+
+              <p className="mt-2 leading-7 text-slate-600">
+                {member.bio}
+              </p>
+            </div>
+          )}
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            {member.field_of_study && (
+              <InfoItem
+                icon={BookOpen}
+                label="Domaine d'étude"
+                value={member.field_of_study}
+              />
+            )}
+
+            {member.university && (
+              <InfoItem
+                icon={Building2}
+                label="Université"
+                value={member.university}
+              />
+            )}
+
+            {member.email && (
+              <InfoItem
+                icon={Mail}
+                label="Email"
+                value={member.email}
+              />
+            )}
+
+            {member.phone && (
+              <InfoItem
+                icon={Phone}
+                label="Téléphone"
+                value={member.phone}
+              />
+            )}
+          </div>
+
+          <div className="mt-8 flex flex-wrap gap-3">
+            {member.github_url && (
+              <a
+                href={member.github_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Github size={17} />
+                GitHub
+                <ExternalLink size={13} />
+              </a>
+            )}
+
+            {member.linkedin_url && (
+              <a
+                href={member.linkedin_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Linkedin size={17} />
+                LinkedIn
+                <ExternalLink size={13} />
+              </a>
+            )}
+
+            {member.website_url && (
+              <a
+                href={member.website_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Globe size={17} />
+                Site web
+                <ExternalLink size={13} />
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </PageContainer>
+  );
+}
+
+function InfoItem({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: React.ElementType;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+        <Icon size={15} />
+        {label}
+      </div>
+
+      <p className="mt-2 text-sm font-medium text-slate-800">
+        {value}
+      </p>
+    </div>
   );
 }
 
@@ -876,292 +1310,49 @@ function MemberCard({ member }: { member: Profile }) {
 ============================================================ */
 
 export function MembersPage() {
-  return <CommunityPage />;
-}
-
-/* ============================================================
-   MEMBER PROFILE
-============================================================ */
-
-export function MemberPage() {
-  const { publicId } = useParams();
-
-  const [member, setMember] = useState<Profile | null>(null);
-  const [teamHistory, setTeamHistory] = useState<
-    Array<{
-      position: string;
-      teamName: string;
-      academicYear: string;
-      startDate?: string | null;
-      endDate?: string | null;
-    }>
-  >([]);
+  const [members, setMembers] = useState<AnyRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function load() {
-      if (!publicId) {
-        setLoading(false);
-        return;
-      }
+    const load = async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("*");
 
-      setLoading(true);
-
-      let profileResult = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('public_id', publicId)
-        .maybeSingle();
-
-      if (!profileResult.data) {
-        profileResult = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', publicId)
-          .maybeSingle();
-      }
-
-      const profile = profileResult.data ?? null;
-
-      setMember(profile);
-
-      if (profile?.id) {
-        const { data } = await supabase
-          .from('core_team_members')
-          .select(`
-            id,
-            profile_id,
-            position,
-            start_date,
-            end_date,
-            core_teams (
-              id,
-              name,
-              academic_years (
-                name
-              )
-            )
-          `)
-          .eq('profile_id', profile.id);
-
-        const history = (data ?? []).map((item: any) => ({
-          position: item.position || 'Membre',
-          teamName: item.core_teams?.name || 'Core Team',
-          academicYear:
-            item.core_teams?.academic_years?.name ||
-            'Année inconnue',
-          startDate: item.start_date,
-          endDate: item.end_date,
-        }));
-
-        setTeamHistory(history);
-      }
-
+      setMembers(data || []);
       setLoading(false);
-    }
+    };
 
     load();
-  }, [publicId]);
-
-  if (loading) {
-    return (
-      <PageContainer>
-        <PublicLayout>
-          <div className="mx-auto max-w-6xl px-4 py-20">
-            <LoadingState />
-          </div>
-        </PublicLayout>
-      </PageContainer>
-    );
-  }
-
-  if (!member) {
-    return (
-      <PageContainer>
-        <PublicLayout>
-          <div className="mx-auto max-w-3xl px-4 py-20">
-            <EmptyState
-              icon={UserRound}
-              title="Profil introuvable"
-              description="Ce profil n'existe pas ou n'est pas accessible publiquement."
-            />
-          </div>
-        </PublicLayout>
-      </PageContainer>
-    );
-  }
+  }, []);
 
   return (
     <PageContainer>
-      <PublicLayout>
-        <section className="bg-white">
-          <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-            <Link
-              to="/communaute"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"
-            >
-              <ArrowLeft size={16} />
-              Retour à la communauté
-            </Link>
+      <PageHeader
+        eyebrow="Membres"
+        title="Les membres de TCC-UAM"
+        description="Découvrez les membres qui participent à la vie de la communauté."
+        icon={Users}
+      />
 
-            <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10">
-              <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-                {member.avatar_url ? (
-                  <img
-                    src={member.avatar_url}
-                    alt={displayName(member)}
-                    className="h-28 w-28 rounded-3xl object-cover"
-                  />
-                ) : (
-                  <div className="flex h-28 w-28 items-center justify-center rounded-3xl bg-slate-100 text-slate-500">
-                    <UserRound size={45} />
-                  </div>
-                )}
-
-                <div>
-                  <div className="mb-2 inline-flex rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-700">
-                    Membre TCC-UAM
-                  </div>
-
-                  <h1 className="text-3xl font-black text-slate-950 sm:text-4xl">
-                    {displayName(member)}
-                  </h1>
-
-                  {member.public_id && (
-                    <p className="mt-2 font-mono text-sm text-cyan-700">
-                      {member.public_id}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {member.bio && (
-                <p className="mt-8 max-w-3xl text-base leading-7 text-slate-600">
-                  {member.bio}
-                </p>
-              )}
-
-              <div className="mt-8 grid gap-4 sm:grid-cols-2">
-                {member.university && (
-                  <InfoItem
-                    label="Université"
-                    value={member.university}
-                  />
-                )}
-
-                {member.faculty && (
-                  <InfoItem
-                    label="Faculté"
-                    value={member.faculty}
-                  />
-                )}
-
-                {member.field_of_study && (
-                  <InfoItem
-                    label="Domaine d'étude"
-                    value={member.field_of_study}
-                  />
-                )}
-
-                {member.level && (
-                  <InfoItem
-                    label="Niveau"
-                    value={member.level}
-                  />
-                )}
-
-                {member.city && (
-                  <InfoItem
-                    label="Ville"
-                    value={member.city}
-                  />
-                )}
-              </div>
-
-              {member.skills && member.skills.length > 0 && (
-                <div className="mt-8">
-                  <h2 className="font-bold text-slate-950">
-                    Compétences
-                  </h2>
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {member.skills.map((skill) => (
-                      <span
-                        key={skill}
-                        className="rounded-full bg-cyan-50 px-3 py-1.5 text-sm font-medium text-cyan-700"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {teamHistory.length > 0 && (
-              <div className="mt-12">
-                <SectionTitle
-                  eyebrow="Historique"
-                  title="Parcours au sein du Tech Campus Club"
-                  description="Les fonctions occupées sont conservées année après année."
-                />
-
-                <div className="space-y-4">
-                  {teamHistory.map((history, index) => (
-                    <div
-                      key={`${history.academicYear}-${history.position}-${index}`}
-                      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-                    >
-                      <div className="flex flex-col justify-between gap-3 sm:flex-row">
-                        <div>
-                          <div className="text-sm font-semibold text-cyan-700">
-                            {history.academicYear}
-                          </div>
-
-                          <h3 className="mt-1 font-bold text-slate-950">
-                            {history.position}
-                          </h3>
-
-                          <p className="mt-1 text-sm text-slate-500">
-                            {history.teamName}
-                          </p>
-                        </div>
-
-                        <div className="text-sm text-slate-500">
-                          {formatDate(history.startDate)} —{' '}
-                          {history.endDate
-                            ? formatDate(history.endDate)
-                            : 'En cours'}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      </PublicLayout>
+      {loading ? (
+        <LoadingState />
+      ) : members.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="Aucun membre"
+        />
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {members.map((member) => (
+            <MemberCard
+              key={member.id}
+              member={member}
+            />
+          ))}
+        </div>
+      )}
     </PageContainer>
-  );
-}
-
-function InfoItem({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-2xl bg-slate-50 p-4">
-      <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-        {label}
-      </div>
-      <div className="mt-1 font-semibold text-slate-900">
-        {value}
-      </div>
-    </div>
   );
 }
 
@@ -1170,62 +1361,57 @@ function InfoItem({
 ============================================================ */
 
 export function EventsPage() {
-  const [events, setEvents] = useState<Event[]>([]);
+  const [events, setEvents] = useState<AnyRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function load() {
-      const { data, error } = await supabase
-        .from('events')
-        .select('*')
-        .eq('published', true)
-        .order('start_at', { ascending: true });
+    const load = async () => {
+      const { data } = await supabase
+        .from("events")
+        .select("*");
 
-      if (error) {
-        console.error('Erreur événements:', error);
-        setEvents([]);
-      } else {
-        setEvents(data ?? []);
-      }
+      setEvents(
+        (data || [])
+          .filter(isPublished)
+          .sort(
+            (a, b) =>
+              new Date(getDate(a) || 0).getTime() -
+              new Date(getDate(b) || 0).getTime()
+          )
+      );
 
       setLoading(false);
-    }
+    };
 
     load();
   }, []);
 
   return (
     <PageContainer>
-      <PublicLayout>
-        <section className="bg-white">
-          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-            <SectionTitle
-              eyebrow="Agenda TCC-UAM"
-              title="Événements"
-              description="Retrouvez les événements publics organisés par le Tech Campus Club."
-            />
+      <PageHeader
+        eyebrow="Événements"
+        title="Événements TCC-UAM"
+        description="Retrouvez les événements, rencontres et rendez-vous de la communauté."
+        icon={CalendarDays}
+      />
 
-            {loading ? (
-              <LoadingState />
-            ) : events.length === 0 ? (
-              <EmptyState
-                icon={CalendarDays}
-                title="Aucun événement"
-                description="Aucun événement public n'est actuellement disponible."
-              />
-            ) : (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {events.map((event) => (
-                  <EventCard
-                    key={event.id}
-                    event={event}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      </PublicLayout>
+      {loading ? (
+        <LoadingState label="Chargement des événements..." />
+      ) : events.length === 0 ? (
+        <EmptyState
+          icon={CalendarDays}
+          title="Aucun événement disponible"
+        />
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {events.map((event) => (
+            <EventCard
+              key={event.id}
+              event={event}
+            />
+          ))}
+        </div>
+      )}
     </PageContainer>
   );
 }
@@ -1237,115 +1423,40 @@ export function EventsPage() {
 export function EventPage() {
   const { slug } = useParams();
 
-  const [event, setEvent] = useState<Event | null>(null);
+  const [event, setEvent] = useState<AnyRecord | null>(null);
   const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState('');
-  const [registrationCode, setRegistrationCode] = useState('');
-  const [qrCode, setQrCode] = useState('');
 
   useEffect(() => {
-    async function load() {
-      if (!slug) {
-        setLoading(false);
-        return;
+    const load = async () => {
+      let query = supabase
+        .from("events")
+        .select("*");
+
+      if (slug) {
+        query = query.eq("slug", slug);
       }
 
-      let result = await supabase
-        .from('events')
-        .select('*')
-        .eq('slug', slug)
-        .maybeSingle();
+      let result = await query.maybeSingle();
 
-      if (!result.data) {
+      if (!result.data && slug) {
         result = await supabase
-          .from('events')
-          .select('*')
-          .eq('id', slug)
+          .from("events")
+          .select("*")
+          .eq("id", slug)
           .maybeSingle();
       }
 
-      setEvent(result.data ?? null);
+      setEvent(result.data);
       setLoading(false);
-    }
+    };
 
     load();
   }, [slug]);
 
-  async function registerToEvent() {
-    if (!event) return;
-
-    setMessage('Inscription en cours...');
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      setMessage(
-        'Connectez-vous ou créez votre compte pour vous inscrire.'
-      );
-      return;
-    }
-
-    const { data, error } = await supabase.rpc(
-      'register_to_event',
-      {
-        p_event_id: event.id,
-      }
-    );
-
-    if (error) {
-      setMessage(error.message);
-      return;
-    }
-
-    const registration = Array.isArray(data)
-      ? data[0]
-      : data;
-
-    if (!registration) {
-      setMessage('Inscription effectuée.');
-      return;
-    }
-
-    const code =
-      registration.registration_code ||
-      registration.code ||
-      '';
-
-    const token =
-      registration.qr_token ||
-      registration.token ||
-      '';
-
-    setRegistrationCode(code);
-
-    if (token) {
-      try {
-        const qr = await QRCode.toDataURL(token, {
-          width: 260,
-          margin: 2,
-        });
-
-        setQrCode(qr);
-      } catch (qrError) {
-        console.error(qrError);
-      }
-    }
-
-    setMessage(
-      'Inscription confirmée. Conservez votre QR code pour le contrôle de présence.'
-    );
-  }
-
   if (loading) {
     return (
       <PageContainer>
-        <PublicLayout>
-          <div className="mx-auto max-w-6xl px-4 py-20">
-            <LoadingState />
-          </div>
-        </PublicLayout>
+        <LoadingState />
       </PageContainer>
     );
   }
@@ -1353,193 +1464,140 @@ export function EventPage() {
   if (!event) {
     return (
       <PageContainer>
-        <PublicLayout>
-          <div className="mx-auto max-w-3xl px-4 py-20">
-            <EmptyState
-              icon={CalendarDays}
-              title="Événement introuvable"
-              description="Cet événement n'existe pas ou n'est plus disponible."
-            />
-          </div>
-        </PublicLayout>
+        <EmptyState
+          icon={CalendarDays}
+          title="Événement introuvable"
+        />
       </PageContainer>
     );
   }
 
   return (
     <PageContainer>
-      <PublicLayout>
-        <section className="bg-white">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-            <Link
-              to="/evenements"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"
-            >
-              <ArrowLeft size={16} />
-              Retour aux événements
-            </Link>
+      <Link
+        to="/evenements"
+        className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"
+      >
+        <ArrowLeft size={17} />
+        Retour aux événements
+      </Link>
 
-            <div className="mt-8 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-              {event.image_url ? (
-                <img
-                  src={event.image_url}
-                  alt={event.title}
-                  className="h-64 w-full object-cover sm:h-80"
-                />
-              ) : (
-                <div className="flex h-64 items-center justify-center bg-slate-900 text-cyan-400 sm:h-80">
-                  <CalendarDays size={64} />
-                </div>
-              )}
-
-              <div className="grid gap-8 p-7 lg:grid-cols-3 lg:p-10">
-                <div className="lg:col-span-2">
-                  <div className="inline-flex rounded-full bg-cyan-50 px-3 py-1 text-sm font-semibold text-cyan-700">
-                    Événement TCC-UAM
-                  </div>
-
-                  <h1 className="mt-4 text-3xl font-black text-slate-950 sm:text-4xl">
-                    {event.title}
-                  </h1>
-
-                  <div className="mt-6 space-y-3 text-sm text-slate-600">
-                    <div className="flex items-center gap-2">
-                      <Clock3
-                        size={18}
-                        className="text-cyan-600"
-                      />
-                      {formatDateTime(event.start_at)}
-                    </div>
-
-                    {event.location && (
-                      <div className="flex items-center gap-2">
-                        <MapPin
-                          size={18}
-                          className="text-cyan-600"
-                        />
-                        {event.location}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-8 whitespace-pre-wrap leading-8 text-slate-600">
-                    {event.description ||
-                      'Aucune description disponible.'}
-                  </div>
-                </div>
-
-                <div className="rounded-3xl bg-slate-50 p-6">
-                  <h2 className="font-bold text-slate-950">
-                    Participer
-                  </h2>
-
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Inscrivez-vous pour participer à cet événement.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={registerToEvent}
-                    className="mt-6 w-full rounded-xl px-4 py-3 font-semibold text-white transition hover:opacity-90"
-                    style={{
-                      backgroundColor: campusTech.navy,
-                    }}
-                  >
-                    S'inscrire à l'événement
-                  </button>
-
-                  {message && (
-                    <p className="mt-4 text-sm leading-6 text-slate-600">
-                      {message}
-                    </p>
-                  )}
-
-                  {registrationCode && (
-                    <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 text-center">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                        Code d'inscription
-                      </div>
-
-                      <div className="mt-2 font-mono font-bold text-slate-950">
-                        {registrationCode}
-                      </div>
-
-                      {qrCode && (
-                        <img
-                          src={qrCode}
-                          alt="QR code d'inscription"
-                          className="mx-auto mt-4 h-56 w-56"
-                        />
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
+      <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="h-64 bg-slate-900 sm:h-80">
+          {getImage(event) ? (
+            <img
+              src={getImage(event)}
+              alt={getTitle(event)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center bg-gradient-to-br from-slate-950 to-cyan-900 text-white">
+              <CalendarDays size={72} />
             </div>
+          )}
+        </div>
+
+        <div className="p-6 sm:p-10">
+          <div className="flex flex-wrap gap-3 text-sm">
+            <span className="inline-flex items-center gap-2 rounded-full bg-cyan-50 px-3 py-1.5 font-medium text-cyan-700">
+              <CalendarDays size={15} />
+              {formatDateTime(getDate(event))}
+            </span>
+
+            {event.location && (
+              <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 font-medium text-slate-700">
+                <MapPin size={15} />
+                {event.location}
+              </span>
+            )}
           </div>
-        </section>
-      </PublicLayout>
+
+          <h1 className="mt-5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+            {getTitle(event)}
+          </h1>
+
+          <div className="prose prose-slate mt-6 max-w-none">
+            <p className="whitespace-pre-line leading-8 text-slate-600">
+              {getDescription(event) ||
+                "Aucune description disponible pour cet événement."}
+            </p>
+          </div>
+
+          <div className="mt-8">
+            <Link
+              to="/connexion"
+              className="inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-5 py-3 font-semibold text-white hover:bg-cyan-700"
+            >
+              Participer à cet événement
+              <ArrowRight size={18} />
+            </Link>
+          </div>
+        </div>
+      </article>
     </PageContainer>
   );
 }
 
 /* ============================================================
    ACTIVITIES
-   IMPORTANT : detail est accepté pour App.tsx
 ============================================================ */
 
 export function ActivitiesPage({
   detail = false,
-}: {
-  detail?: boolean;
-}) {
+}: ActivitiesPageProps) {
   const { slug } = useParams();
 
-  const [rows, setRows] = useState<Activity[]>([]);
+  const [activities, setActivities] = useState<AnyRecord[]>([]);
+  const [activity, setActivity] = useState<AnyRecord | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function load() {
+    const load = async () => {
       setLoading(true);
 
-      let query = supabase
-        .from('activities')
-        .select('*')
-        .eq('published', true)
-        .order('created_at', {
-          ascending: false,
-        });
-
       if (detail && slug) {
-        query = query.eq('slug', slug).limit(1);
-      }
+        let result = await supabase
+          .from("activities")
+          .select("*")
+          .eq("slug", slug)
+          .maybeSingle();
 
-      const { data, error } = await query;
+        if (!result.data) {
+          result = await supabase
+            .from("activities")
+            .select("*")
+            .eq("id", slug)
+            .maybeSingle();
+        }
 
-      if (error) {
-        console.error('Erreur activités:', error);
-        setRows([]);
+        setActivity(result.data);
       } else {
-        setRows(data ?? []);
+        const { data } = await supabase
+          .from("activities")
+          .select("*");
+
+        setActivities(
+          (data || [])
+            .filter(isPublished)
+            .sort(
+              (a, b) =>
+                new Date(getDate(b) || 0).getTime() -
+                new Date(getDate(a) || 0).getTime()
+            )
+        );
       }
 
       setLoading(false);
-    }
+    };
 
     load();
   }, [detail, slug]);
 
   if (detail) {
-    const activity = rows[0];
-
     if (loading) {
       return (
         <PageContainer>
-          <PublicLayout>
-            <div className="mx-auto max-w-5xl px-4 py-20">
-              <LoadingState />
-            </div>
-          </PublicLayout>
+          <LoadingState />
         </PageContainer>
       );
     }
@@ -1547,128 +1605,92 @@ export function ActivitiesPage({
     if (!activity) {
       return (
         <PageContainer>
-          <PublicLayout>
-            <div className="mx-auto max-w-3xl px-4 py-20">
-              <EmptyState
-                icon={BookOpen}
-                title="Activité introuvable"
-                description="Cette activité n'existe pas ou n'est plus publiée."
-              />
-            </div>
-          </PublicLayout>
+          <EmptyState
+            icon={Layers3}
+            title="Activité introuvable"
+          />
         </PageContainer>
       );
     }
 
     return (
       <PageContainer>
-        <PublicLayout>
-          <section className="bg-white">
-            <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-              <Link
-                to="/activites"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"
-              >
-                <ArrowLeft size={16} />
-                Retour aux activités
-              </Link>
+        <Link
+          to="/activites"
+          className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"
+        >
+          <ArrowLeft size={17} />
+          Retour aux activités
+        </Link>
 
-              <article className="mt-8 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-                {activity.image_url && (
-                  <img
-                    src={activity.image_url}
-                    alt={activity.title}
-                    className="h-64 w-full object-cover"
-                  />
-                )}
+        <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="h-64 bg-slate-900 sm:h-80">
+            {getImage(activity) ? (
+              <img
+                src={getImage(activity)}
+                alt={getTitle(activity)}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center bg-gradient-to-br from-cyan-700 to-slate-950 text-white">
+                <Layers3 size={72} />
+              </div>
+            )}
+          </div>
 
-                <div className="p-8 sm:p-10">
-                  <div className="inline-flex rounded-full bg-cyan-50 px-3 py-1 text-sm font-semibold text-cyan-700">
-                    {activity.category || 'Activité TCC-UAM'}
-                  </div>
+          <div className="p-6 sm:p-10">
+            <span className="inline-flex rounded-full bg-cyan-50 px-3 py-1.5 text-xs font-semibold text-cyan-700">
+              Activité TCC-UAM
+            </span>
 
-                  <h1 className="mt-4 text-3xl font-black text-slate-950 sm:text-4xl">
-                    {activity.title}
-                  </h1>
+            <h1 className="mt-4 text-3xl font-bold text-slate-900 sm:text-4xl">
+              {getTitle(activity)}
+            </h1>
 
-                  <p className="mt-8 whitespace-pre-wrap leading-8 text-slate-600">
-                    {activity.description ||
-                      'Aucune description disponible.'}
-                  </p>
-                </div>
-              </article>
+            {getDate(activity) && (
+              <p className="mt-3 flex items-center gap-2 text-sm text-slate-500">
+                <CalendarDays size={16} />
+                {formatDate(getDate(activity))}
+              </p>
+            )}
+
+            <div className="mt-7 whitespace-pre-line leading-8 text-slate-600">
+              {getDescription(activity) ||
+                "Aucune description disponible."}
             </div>
-          </section>
-        </PublicLayout>
+          </div>
+        </article>
       </PageContainer>
     );
   }
 
   return (
     <PageContainer>
-      <PublicLayout>
-        <section className="bg-white">
-          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-            <SectionTitle
-              eyebrow="Vie du club"
-              title="Activités & actualités"
-              description="Découvrez les activités, initiatives et actualités du Tech Campus Club."
+      <PageHeader
+        eyebrow="Activités"
+        title="Les activités de TCC-UAM"
+        description="Découvrez les activités organisées par et pour la communauté."
+        icon={Layers3}
+      />
+
+      {loading ? (
+        <LoadingState label="Chargement des activités..." />
+      ) : activities.length === 0 ? (
+        <EmptyState
+          icon={Layers3}
+          title="Aucune activité disponible"
+          description="Les activités publiées apparaîtront ici."
+        />
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {activities.map((item) => (
+            <ActivityCard
+              key={item.id}
+              activity={item}
             />
-
-            {loading ? (
-              <LoadingState />
-            ) : rows.length === 0 ? (
-              <EmptyState
-                icon={BookOpen}
-                title="Aucune activité publiée"
-                description="Les prochaines activités seront affichées ici."
-              />
-            ) : (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {rows.map((activity) => (
-                  <Link
-                    key={activity.id}
-                    to={`/activites/${activity.slug || activity.id}`}
-                    className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
-                  >
-                    {activity.image_url ? (
-                      <img
-                        src={activity.image_url}
-                        alt={activity.title}
-                        className="h-48 w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-48 items-center justify-center bg-slate-900 text-cyan-400">
-                        <BookOpen size={42} />
-                      </div>
-                    )}
-
-                    <div className="p-6">
-                      <span className="inline-flex rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-700">
-                        {activity.category || 'Activité'}
-                      </span>
-
-                      <h2 className="mt-4 line-clamp-2 text-xl font-bold text-slate-950">
-                        {activity.title}
-                      </h2>
-
-                      <p className="mt-3 line-clamp-4 text-sm leading-6 text-slate-500">
-                        {activity.description ||
-                          'Aucune description disponible.'}
-                      </p>
-
-                      <div className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700">
-                        Lire la suite
-                        <ArrowRight size={16} />
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      </PublicLayout>
+          ))}
+        </div>
+      )}
     </PageContainer>
   );
 }
@@ -1680,208 +1702,148 @@ export function ActivitiesPage({
 export function TrainingsPage() {
   const { slug } = useParams();
 
-  const [rows, setRows] = useState<Training[]>([]);
+  const [trainings, setTrainings] = useState<AnyRecord[]>([]);
+  const [training, setTraining] = useState<AnyRecord | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const detail = Boolean(slug);
+
   useEffect(() => {
-    async function load() {
+    const load = async () => {
       setLoading(true);
 
-      let query = supabase
-        .from('trainings')
-        .select('*')
-        .eq('published', true)
-        .order('created_at', {
-          ascending: false,
-        });
-
       if (slug) {
-        query = query.eq('slug', slug).limit(1);
-      }
+        let result = await supabase
+          .from("trainings")
+          .select("*")
+          .eq("slug", slug)
+          .maybeSingle();
 
-      const { data, error } = await query;
+        if (!result.data) {
+          result = await supabase
+            .from("trainings")
+            .select("*")
+            .eq("id", slug)
+            .maybeSingle();
+        }
 
-      if (error) {
-        console.error('Erreur formations:', error);
-        setRows([]);
+        setTraining(result.data);
       } else {
-        setRows(data ?? []);
+        const { data } = await supabase
+          .from("trainings")
+          .select("*");
+
+        setTrainings(
+          (data || [])
+            .filter(isPublished)
+            .sort(
+              (a, b) =>
+                new Date(getDate(b) || 0).getTime() -
+                new Date(getDate(a) || 0).getTime()
+            )
+        );
       }
 
       setLoading(false);
-    }
+    };
 
     load();
   }, [slug]);
 
-  if (loading) {
-    return (
-      <PageContainer>
-        <PublicLayout>
-          <div className="mx-auto max-w-6xl px-4 py-20">
-            <LoadingState />
-          </div>
-        </PublicLayout>
-      </PageContainer>
-    );
-  }
-
-  if (slug) {
-    const training = rows[0];
+  if (detail) {
+    if (loading) {
+      return (
+        <PageContainer>
+          <LoadingState />
+        </PageContainer>
+      );
+    }
 
     if (!training) {
       return (
         <PageContainer>
-          <PublicLayout>
-            <div className="mx-auto max-w-3xl px-4 py-20">
-              <EmptyState
-                icon={GraduationCap}
-                title="Formation introuvable"
-                description="Cette formation n'existe pas ou n'est plus publiée."
-              />
-            </div>
-          </PublicLayout>
+          <EmptyState
+            icon={GraduationCap}
+            title="Formation introuvable"
+          />
         </PageContainer>
       );
     }
 
     return (
       <PageContainer>
-        <PublicLayout>
-          <section className="bg-white">
-            <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-              <Link
-                to="/formations"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"
-              >
-                <ArrowLeft size={16} />
-                Retour aux formations
-              </Link>
+        <Link
+          to="/formations"
+          className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"
+        >
+          <ArrowLeft size={17} />
+          Retour aux formations
+        </Link>
 
-              <article className="mt-8 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-                {training.image_url && (
-                  <img
-                    src={training.image_url}
-                    alt={training.title}
-                    className="h-64 w-full object-cover"
-                  />
-                )}
+        <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">
+            <GraduationCap size={28} />
+          </div>
 
-                <div className="p-8 sm:p-10">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-cyan-50 px-3 py-1 text-sm font-semibold text-cyan-700">
-                    <GraduationCap size={15} />
-                    Formation
-                  </div>
+          <p className="mt-6 text-xs font-bold uppercase tracking-widest text-orange-600">
+            Formation TCC-UAM
+          </p>
 
-                  <h1 className="mt-4 text-3xl font-black text-slate-950 sm:text-4xl">
-                    {training.title}
-                  </h1>
+          <h1 className="mt-2 text-3xl font-bold text-slate-900 sm:text-4xl">
+            {getTitle(training)}
+          </h1>
 
-                  <div className="mt-5 flex flex-wrap gap-3 text-sm text-slate-500">
-                    {training.level && (
-                      <span className="rounded-full bg-slate-100 px-3 py-1.5">
-                        Niveau : {training.level}
-                      </span>
-                    )}
+          {getDate(training) && (
+            <div className="mt-4 flex flex-wrap gap-3 text-sm text-slate-500">
+              <span className="inline-flex items-center gap-2">
+                <CalendarDays size={16} />
+                {formatDateTime(getDate(training))}
+              </span>
 
-                    {training.duration && (
-                      <span className="rounded-full bg-slate-100 px-3 py-1.5">
-                        Durée : {training.duration}
-                      </span>
-                    )}
-
-                    {training.start_at && (
-                      <span className="rounded-full bg-slate-100 px-3 py-1.5">
-                        Début : {formatDate(training.start_at)}
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="mt-8 whitespace-pre-wrap leading-8 text-slate-600">
-                    {training.description ||
-                      'Aucune description disponible.'}
-                  </p>
-                </div>
-              </article>
+              {training.instructor && (
+                <span className="inline-flex items-center gap-2">
+                  <UserRound size={16} />
+                  {training.instructor}
+                </span>
+              )}
             </div>
-          </section>
-        </PublicLayout>
+          )}
+
+          <div className="mt-8 whitespace-pre-line leading-8 text-slate-600">
+            {getDescription(training) ||
+              "Aucune description disponible."}
+          </div>
+        </article>
       </PageContainer>
     );
   }
 
   return (
     <PageContainer>
-      <PublicLayout>
-        <section className="bg-white">
-          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-            <SectionTitle
-              eyebrow="Apprentissage"
-              title="Formations"
-              description="Développez vos compétences grâce aux formations proposées par TCC-UAM."
+      <PageHeader
+        eyebrow="Formations"
+        title="Formations"
+        description="Développez vos compétences techniques et professionnelles avec TCC-UAM."
+        icon={GraduationCap}
+      />
+
+      {loading ? (
+        <LoadingState label="Chargement des formations..." />
+      ) : trainings.length === 0 ? (
+        <EmptyState
+          icon={GraduationCap}
+          title="Aucune formation disponible"
+        />
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {trainings.map((item) => (
+            <TrainingCard
+              key={item.id}
+              training={item}
             />
-
-            {rows.length === 0 ? (
-              <EmptyState
-                icon={GraduationCap}
-                title="Aucune formation publiée"
-                description="Les prochaines formations seront affichées ici."
-              />
-            ) : (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {rows.map((training) => (
-                  <Link
-                    key={training.id}
-                    to={`/formations/${training.slug || training.id}`}
-                    className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
-                  >
-                    {training.image_url ? (
-                      <img
-                        src={training.image_url}
-                        alt={training.title}
-                        className="h-48 w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-48 items-center justify-center bg-slate-900 text-cyan-400">
-                        <GraduationCap size={42} />
-                      </div>
-                    )}
-
-                    <div className="p-6">
-                      <div className="flex items-center gap-2 text-cyan-600">
-                        <GraduationCap size={20} />
-                        <span className="text-xs font-semibold uppercase tracking-wide">
-                          Formation
-                        </span>
-                      </div>
-
-                      <h2 className="mt-4 text-xl font-bold text-slate-950">
-                        {training.title}
-                      </h2>
-
-                      {training.duration && (
-                        <div className="mt-2 text-sm text-slate-500">
-                          Durée : {training.duration}
-                        </div>
-                      )}
-
-                      <p className="mt-3 line-clamp-4 text-sm leading-6 text-slate-500">
-                        {training.description ||
-                          'Aucune description disponible.'}
-                      </p>
-
-                      <div className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700">
-                        Voir la formation
-                        <ArrowRight size={16} />
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      </PublicLayout>
+          ))}
+        </div>
+      )}
     </PageContainer>
   );
 }
@@ -1893,165 +1855,191 @@ export function TrainingsPage() {
 export function VerifyCertificatePage() {
   const { certificateNumber } = useParams();
 
-  const [query, setQuery] = useState(
-    certificateNumber || ''
-  );
-  const [certificate, setCertificate] =
-    useState<Certificate | null>(null);
+  const [number, setNumber] = useState(certificateNumber || "");
+  const [certificate, setCertificate] = useState<AnyRecord | null>(null);
   const [loading, setLoading] = useState(false);
-  const [verified, setVerified] = useState(false);
+  const [searched, setSearched] = useState(Boolean(certificateNumber));
+
+  const verify = async () => {
+    const value = number.trim();
+
+    if (!value) return;
+
+    setLoading(true);
+    setSearched(true);
+    setCertificate(null);
+
+    const { data } = await supabase
+      .from("certificates")
+      .select("*")
+      .or(
+        `certificate_number.eq.${value},verification_id.eq.${value}`
+      )
+      .maybeSingle();
+
+    setCertificate(data);
+    setLoading(false);
+  };
 
   useEffect(() => {
     if (certificateNumber) {
-      setQuery(certificateNumber);
-      verifyCertificate(certificateNumber);
+      verify();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [certificateNumber]);
-
-  async function verifyCertificate(number = query) {
-    const value = number.trim();
-
-    if (!value) {
-      setCertificate(null);
-      setVerified(false);
-      return;
-    }
-
-    setLoading(true);
-
-    const { data, error } = await supabase.rpc(
-      'verify_certificate',
-      {
-        p_certificate_number: value,
-      }
-    );
-
-    if (error) {
-      console.error('Erreur vérification certificat:', error);
-      setCertificate(null);
-    } else {
-      const result = Array.isArray(data)
-        ? data[0]
-        : data;
-
-      setCertificate(result ?? null);
-    }
-
-    setVerified(true);
-    setLoading(false);
-  }
 
   return (
     <PageContainer>
-      <PublicLayout>
-        <section className="bg-white">
-          <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
-            <SectionTitle
-              eyebrow="Authentification"
-              title="Vérifier un certificat"
-              description="Vérifiez l'authenticité d'un certificat délivré par TCC-UAM."
-            />
+      <div className="mx-auto max-w-3xl">
+        <PageHeader
+          eyebrow="Vérification"
+          title="Vérifier un certificat"
+          description="Utilisez le numéro de certificat ou l’identifiant de vérification pour contrôler son authenticité."
+          icon={ShieldCheck}
+        />
 
-            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-              <label className="text-sm font-semibold text-slate-900">
-                Numéro du certificat
-              </label>
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="flex gap-3">
+            <div className="relative flex-1">
+              <FileCheck2
+                size={18}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
 
-              <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-                <input
-                  value={query}
-                  onChange={(event) =>
-                    setQuery(event.target.value)
+              <input
+                value={number}
+                onChange={(event) =>
+                  setNumber(event.target.value)
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    verify();
                   }
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      verifyCertificate();
-                    }
-                  }}
-                  placeholder="TCC-CERT-2027-000001"
-                  className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100"
-                />
+                }}
+                placeholder="Ex. TCC-CERT-000001"
+                className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100"
+              />
+            </div>
 
-                <button
-                  type="button"
-                  onClick={() => verifyCertificate()}
-                  disabled={loading}
-                  className="rounded-xl px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                  style={{
-                    backgroundColor: campusTech.navy,
-                  }}
-                >
-                  {loading
-                    ? 'Vérification...'
-                    : 'Vérifier'}
-                </button>
-              </div>
+            <button
+              onClick={verify}
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+            >
+              {loading ? (
+                <Loader2 className="animate-spin" size={18} />
+              ) : (
+                <Search size={18} />
+              )}
+              Vérifier
+            </button>
+          </div>
 
-              {verified && certificate && (
-                <div className="mt-8 rounded-2xl border border-green-200 bg-green-50 p-6">
-                  <div className="flex items-start gap-4">
-                    <div className="rounded-xl bg-green-100 p-3 text-green-700">
-                      <CheckCircle2 size={25} />
-                    </div>
+          {searched && !loading && (
+            <div className="mt-7">
+              {certificate ? (
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
+                  <div className="flex items-center gap-3">
+                    <CheckCircle2
+                      className="text-emerald-600"
+                      size={28}
+                    />
 
                     <div>
-                      <h2 className="font-bold text-green-900">
-                        {certificate.status === 'valid'
-                          ? 'Certificat authentique'
-                          : 'Certificat révoqué'}
+                      <h2 className="font-bold text-emerald-900">
+                        Certificat authentique
                       </h2>
 
-                      <p className="mt-2 text-sm text-green-800">
-                        {certificate.title ||
-                          'Certificat TCC-UAM'}
+                      <p className="text-sm text-emerald-700">
+                        Ce certificat a été retrouvé dans la base TCC-UAM.
                       </p>
-
-                      <p className="mt-1 font-mono text-sm text-green-700">
-                        {certificate.certificate_number}
-                      </p>
-
-                      {certificate.holder_name && (
-                        <p className="mt-3 text-sm text-green-800">
-                          Titulaire :{' '}
-                          <strong>
-                            {certificate.holder_name}
-                          </strong>
-                        </p>
-                      )}
-
-                      {certificate.issued_at && (
-                        <p className="mt-1 text-sm text-green-800">
-                          Délivré le :{' '}
-                          {formatDate(certificate.issued_at)}
-                        </p>
-                      )}
                     </div>
                   </div>
-                </div>
-              )}
 
-              {verified && !certificate && (
-                <div className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-6">
-                  <div className="flex items-center gap-3 text-red-700">
-                    <ShieldCheck size={23} />
+                  <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                    <CertificateInfo
+                      label="Numéro"
+                      value={
+                        certificate.certificate_number ||
+                        certificate.verification_id ||
+                        number
+                      }
+                    />
+
+                    <CertificateInfo
+                      label="Titulaire"
+                      value={
+                        certificate.recipient_name ||
+                        certificate.full_name ||
+                        certificate.name ||
+                        "Non renseigné"
+                      }
+                    />
+
+                    <CertificateInfo
+                      label="Formation / activité"
+                      value={
+                        certificate.title ||
+                        certificate.training_title ||
+                        certificate.event_title ||
+                        "Non renseigné"
+                      }
+                    />
+
+                    <CertificateInfo
+                      label="Date"
+                      value={formatDate(
+                        certificate.issued_at ||
+                          certificate.created_at
+                      )}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-red-200 bg-red-50 p-6">
+                  <div className="flex items-center gap-3">
+                    <AlertCircle
+                      className="text-red-600"
+                      size={25}
+                    />
+
                     <div>
-                      <h2 className="font-bold">
+                      <h2 className="font-bold text-red-900">
                         Certificat introuvable
                       </h2>
 
-                      <p className="mt-1 text-sm">
-                        Aucun certificat correspondant à ce
-                        numéro n'a été trouvé.
+                      <p className="mt-1 text-sm text-red-700">
+                        Aucun certificat ne correspond à cet identifiant.
                       </p>
                     </div>
                   </div>
                 </div>
               )}
             </div>
-          </div>
-        </section>
-      </PublicLayout>
+          )}
+        </div>
+      </div>
     </PageContainer>
+  );
+}
+
+function CertificateInfo({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-xl bg-white/70 p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+        {label}
+      </p>
+
+      <p className="mt-1 font-medium text-slate-800">
+        {value}
+      </p>
+    </div>
   );
 }
 
@@ -2062,411 +2050,304 @@ export function VerifyCertificatePage() {
 export function ArchivesPage() {
   const { academicYear } = useParams();
 
-  if (academicYear) {
-    return <ArchiveYearContent />;
-  }
-
-  const [years, setYears] = useState<AcademicYear[]>([]);
-  const [teams, setTeams] = useState<CoreTeam[]>([]);
+  const [years, setYears] = useState<AnyRecord[]>([]);
+  const [selectedYear, setSelectedYear] = useState<AnyRecord | null>(null);
+  const [teams, setTeams] = useState<AnyRecord[]>([]);
+  const [teamMembers, setTeamMembers] = useState<AnyRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function load() {
-      const [yearsResult, teamsResult] = await Promise.all([
-        supabase
-          .from('academic_years')
-          .select('*')
-          .order('name', { ascending: false }),
+    const load = async () => {
+      setLoading(true);
 
-        supabase
-          .from('core_teams')
-          .select('*')
-          .order('created_at', { ascending: false }),
-      ]);
+      const { data: yearsData } = await supabase
+        .from("academic_years")
+        .select("*");
 
-      setYears(yearsResult.data ?? []);
-      setTeams(teamsResult.data ?? []);
-      setLoading(false);
-    }
+      const allYears = yearsData || [];
 
-    load();
-  }, []);
+      setYears(
+        [...allYears].sort(
+          (a, b) =>
+            new Date(
+              b.start_date ||
+                b.created_at ||
+                0
+            ).getTime() -
+            new Date(
+              a.start_date ||
+                a.created_at ||
+                0
+            ).getTime()
+        )
+      );
 
-  return (
-    <PageContainer>
-      <PublicLayout>
-        <section className="bg-white">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-            <SectionTitle
-              eyebrow="Mémoire du club"
-              title="Archives TCC-UAM"
-              description="Consultez les différentes années académiques et l'historique des équipes du Tech Campus Club. L'historique est conservé sans suppression."
-            />
+      if (academicYear) {
+        const found =
+          allYears.find(
+            (year) =>
+              year.label === academicYear ||
+              year.name === academicYear ||
+              year.id === academicYear
+          ) || null;
 
-            {loading ? (
-              <LoadingState />
-            ) : years.length === 0 ? (
-              <EmptyState
-                icon={History}
-                title="Aucune année académique"
-                description="Les archives seront affichées ici."
-              />
-            ) : (
-              <div className="space-y-6">
-                {years.map((year) => {
-                  const yearTeams = teams.filter(
-                    (team) =>
-                      team.academic_year_id === year.id
-                  );
+        setSelectedYear(found);
 
-                  return (
-                    <div
-                      key={year.id}
-                      className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
-                    >
-                      <div className="flex flex-col justify-between gap-5 bg-slate-50 p-6 sm:flex-row sm:items-center">
-                        <div className="flex items-center gap-4">
-                          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-cyan-600 shadow-sm">
-                            <History size={25} />
-                          </div>
-
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h2 className="text-2xl font-black text-slate-950">
-                                {year.name}
-                              </h2>
-
-                              {year.is_current && (
-                                <span className="rounded-full bg-cyan-100 px-3 py-1 text-xs font-semibold text-cyan-700">
-                                  Année actuelle
-                                </span>
-                              )}
-                            </div>
-
-                            <p className="mt-1 text-sm text-slate-500">
-                              {year.start_date
-                                ? formatDate(year.start_date)
-                                : '—'}{' '}
-                              →{' '}
-                              {year.end_date
-                                ? formatDate(year.end_date)
-                                : '—'}
-                            </p>
-                          </div>
-                        </div>
-
-                        <Link
-                          to={`/archives/${encodeURIComponent(
-                            year.name
-                          )}`}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-cyan-300 hover:text-cyan-700"
-                        >
-                          Voir l'année
-                          <ArrowRight size={16} />
-                        </Link>
-                      </div>
-
-                      <div className="p-6">
-                        {yearTeams.length === 0 ? (
-                          <p className="text-sm text-slate-500">
-                            Aucune Core Team enregistrée pour
-                            cette année.
-                          </p>
-                        ) : (
-                          <div className="grid gap-4 sm:grid-cols-2">
-                            {yearTeams.map((team) => (
-                              <div
-                                key={team.id}
-                                className="rounded-2xl border border-slate-200 p-5"
-                              >
-                                <h3 className="font-bold text-slate-950">
-                                  {team.name ||
-                                    `Core Team ${year.name}`}
-                                </h3>
-
-                                <p className="mt-2 text-sm leading-6 text-slate-500">
-                                  {team.description ||
-                                    'Équipe dirigeante du Tech Campus Club.'}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-      </PublicLayout>
-    </PageContainer>
-  );
-}
-
-/* ============================================================
-   ARCHIVE YEAR
-============================================================ */
-
-function ArchiveYearContent() {
-  const { academicYear } = useParams();
-
-  const [year, setYear] =
-    useState<AcademicYear | null>(null);
-
-  const [teams, setTeams] = useState<CoreTeam[]>([]);
-  const [members, setMembers] = useState<
-    CoreTeamMember[]
-  >([]);
-
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function load() {
-      if (!academicYear) {
-        setLoading(false);
-        return;
-      }
-
-      const decoded = decodeURIComponent(academicYear);
-
-      const { data: yearData } = await supabase
-        .from('academic_years')
-        .select('*')
-        .eq('name', decoded)
-        .maybeSingle();
-
-      setYear(yearData);
-
-      if (!yearData) {
-        setLoading(false);
-        return;
-      }
-
-      const { data: teamData } = await supabase
-        .from('core_teams')
-        .select('*')
-        .eq('academic_year_id', yearData.id)
-        .order('created_at', {
-          ascending: false,
-        });
-
-      const loadedTeams = teamData ?? [];
-
-      setTeams(loadedTeams);
-
-      if (loadedTeams.length > 0) {
-        const teamIds = loadedTeams.map(
-          (team) => team.id
-        );
-
-        const { data: memberData } = await supabase
-          .from('core_team_members')
-          .select(`
-            *,
-            profiles (*)
-          `)
-          .in('core_team_id', teamIds)
-          .order('position', {
-            ascending: true,
-          });
-
-        setMembers(
-          (memberData ?? []).map((item: any) => ({
-            ...item,
-            profile:
-              item.profiles ?? null,
-          }))
-        );
+        if (found) {
+          await loadTeams(found.id);
+        }
       }
 
       setLoading(false);
-    }
+    };
 
     load();
   }, [academicYear]);
 
+  const loadTeams = async (yearId: string) => {
+    const { data: teamsData } = await supabase
+      .from("core_teams")
+      .select("*")
+      .eq("academic_year_id", yearId);
+
+    const teamData = teamsData || [];
+
+    setTeams(teamData);
+
+    if (teamData.length === 0) {
+      setTeamMembers([]);
+      return;
+    }
+
+    const teamIds = teamData.map((team) => team.id);
+
+    const { data: membersData } = await supabase
+      .from("core_team_members")
+      .select("*")
+      .in("core_team_id", teamIds);
+
+    const rows = membersData || [];
+
+    const profileIds = rows
+      .map(
+        (row) =>
+          row.profile_id ||
+          row.user_id ||
+          row.member_id ||
+          row.profileId ||
+          null
+      )
+      .filter(Boolean);
+
+    let profiles: AnyRecord[] = [];
+
+    if (profileIds.length > 0) {
+      const result = await supabase
+        .from("profiles")
+        .select("*")
+        .in("id", profileIds);
+
+      profiles = result.data || [];
+    }
+
+    const merged = rows.map((row) => {
+      const profileId =
+        row.profile_id ||
+        row.user_id ||
+        row.member_id ||
+        row.profileId;
+
+      const profile =
+        profiles.find(
+          (item) => item.id === profileId
+        ) || {};
+
+      return {
+        ...row,
+        profile,
+      };
+    });
+
+    setTeamMembers(merged);
+  };
+
   if (loading) {
     return (
       <PageContainer>
-        <PublicLayout>
-          <div className="mx-auto max-w-6xl px-4 py-20">
-            <LoadingState />
-          </div>
-        </PublicLayout>
+        <LoadingState label="Chargement des archives..." />
       </PageContainer>
     );
   }
 
-  if (!year) {
+  if (academicYear && selectedYear) {
     return (
       <PageContainer>
-        <PublicLayout>
-          <div className="mx-auto max-w-3xl px-4 py-20">
-            <EmptyState
-              icon={History}
-              title="Année académique introuvable"
-              description="Cette année n'existe pas dans les archives TCC-UAM."
-            />
+        <Link
+          to="/archives"
+          className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"
+        >
+          <ArrowLeft size={17} />
+          Toutes les années
+        </Link>
+
+        <PageHeader
+          eyebrow="Archives"
+          title={
+            selectedYear.label ||
+            selectedYear.name ||
+            academicYear
+          }
+          description="Historique de la communauté et de la Core Team pour cette année académique."
+          icon={History}
+        />
+
+        {teams.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="Aucune Core Team archivée"
+            description="Aucune équipe n'a encore été enregistrée pour cette année."
+          />
+        ) : (
+          <div className="space-y-8">
+            {teams.map((team) => {
+              const members = teamMembers.filter(
+                (member) =>
+                  member.core_team_id === team.id
+              );
+
+              return (
+                <section
+                  key={team.id}
+                  className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Users
+                          className="text-cyan-600"
+                          size={21}
+                        />
+
+                        <h2 className="text-xl font-bold text-slate-900">
+                          {team.name ||
+                            `Core Team ${selectedYear.label || ""}`}
+                        </h2>
+                      </div>
+
+                      {team.description && (
+                        <p className="mt-2 text-sm text-slate-500">
+                          {team.description}
+                        </p>
+                      )}
+                    </div>
+
+                    <span className="rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-700">
+                      Archives
+                    </span>
+                  </div>
+
+                  {members.length === 0 ? (
+                    <p className="mt-6 text-sm text-slate-500">
+                      Aucun membre enregistré.
+                    </p>
+                  ) : (
+                    <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {members.map((member) => (
+                        <div
+                          key={member.id}
+                          className="rounded-2xl border border-slate-200 p-4"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-cyan-100 text-cyan-700">
+                              <UserRound size={20} />
+                            </div>
+
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold text-slate-900">
+                                {getProfileName(
+                                  member.profile || {}
+                                )}
+                              </p>
+
+                              <p className="mt-1 text-sm text-cyan-700">
+                                {member.position ||
+                                  member.role ||
+                                  member.function ||
+                                  member.title ||
+                                  "Membre de la Core Team"}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
           </div>
-        </PublicLayout>
+        )}
       </PageContainer>
     );
   }
 
   return (
     <PageContainer>
-      <PublicLayout>
-        <section className="bg-white">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-            <Link
-              to="/archives"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"
-            >
-              <ArrowLeft size={16} />
-              Retour aux archives
-            </Link>
+      <PageHeader
+        eyebrow="Archives"
+        title="Archives TCC-UAM"
+        description="Consultez l'histoire de la communauté et les différentes Core Teams par année académique."
+        icon={History}
+      />
 
-            <div className="mt-8 rounded-3xl bg-slate-900 p-8 text-white sm:p-10">
-              <div className="inline-flex rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-cyan-300">
-                Archives
-              </div>
+      {years.length === 0 ? (
+        <EmptyState
+          icon={History}
+          title="Aucune archive disponible"
+        />
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {years.map((year) => {
+            const label =
+              year.label ||
+              year.name ||
+              `${year.start_date || ""}`;
 
-              <h1 className="mt-4 text-3xl font-black sm:text-5xl">
-                TCC-UAM — {year.name}
-              </h1>
+            return (
+              <Link
+                key={year.id}
+                to={`/archives/${label}`}
+                className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600">
+                    <CalendarRange size={24} />
+                  </div>
 
-              <p className="mt-4 max-w-2xl leading-7 text-slate-300">
-                Historique de la Core Team et de l'organisation
-                du Tech Campus Club pour l'année académique{' '}
-                {year.name}.
-              </p>
-            </div>
+                  <ChevronRight
+                    className="text-slate-300 transition group-hover:translate-x-1 group-hover:text-cyan-600"
+                    size={20}
+                  />
+                </div>
 
-            {teams.length === 0 ? (
-              <div className="mt-10">
-                <EmptyState
-                  icon={Users}
-                  title="Aucune Core Team"
-                  description="Aucune équipe n'est enregistrée pour cette année."
-                />
-              </div>
-            ) : (
-              <div className="mt-10 space-y-10">
-                {teams.map((team) => {
-                  const teamMembers = members.filter(
-                    (member) =>
-                      member.core_team_id === team.id
-                  );
+                <h2 className="mt-5 text-xl font-bold text-slate-900">
+                  {label}
+                </h2>
 
-                  return (
-                    <div key={team.id}>
-                      <SectionTitle
-                        eyebrow="Core Team"
-                        title={
-                          team.name ||
-                          `Core Team ${year.name}`
-                        }
-                        description={
-                          team.description ||
-                          `Membres de la Core Team durant ${year.name}.`
-                        }
-                      />
+                <p className="mt-2 text-sm text-slate-500">
+                  Voir la Core Team et l'historique de cette année.
+                </p>
 
-                      {teamMembers.length === 0 ? (
-                        <EmptyState
-                          icon={Users}
-                          title="Aucun membre enregistré"
-                          description="Aucun membre n'est encore associé à cette équipe."
-                        />
-                      ) : (
-                        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                          {teamMembers.map((member) => {
-                            const profile =
-                              member.profile;
-
-                            return (
-                              <div
-                                key={member.id}
-                                className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
-                              >
-                                <div className="flex items-center gap-4">
-                                  {profile?.avatar_url ? (
-                                    <img
-                                      src={
-                                        profile.avatar_url
-                                      }
-                                      alt={displayName(
-                                        profile
-                                      )}
-                                      className="h-14 w-14 rounded-2xl object-cover"
-                                    />
-                                  ) : (
-                                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-                                      <UserRound
-                                        size={24}
-                                      />
-                                    </div>
-                                  )}
-
-                                  <div className="min-w-0">
-                                    <h3 className="font-bold text-slate-950">
-                                      {profile
-                                        ? displayName(
-                                            profile
-                                          )
-                                        : 'Membre TCC-UAM'}
-                                    </h3>
-
-                                    <p className="mt-1 text-sm font-semibold text-cyan-700">
-                                      {member.position ||
-                                        'Membre'}
-                                    </p>
-                                  </div>
-                                </div>
-
-                                {(member.start_date ||
-                                  member.end_date) && (
-                                  <p className="mt-4 text-xs text-slate-500">
-                                    {member.start_date
-                                      ? formatDate(
-                                          member.start_date
-                                        )
-                                      : '—'}{' '}
-                                    —{' '}
-                                    {member.end_date
-                                      ? formatDate(
-                                          member.end_date
-                                        )
-                                      : 'En cours'}
-                                  </p>
-                                )}
-
-                                {profile?.public_id && (
-                                  <Link
-                                    to={`/membres/${profile.public_id}`}
-                                    className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-cyan-700"
-                                  >
-                                    Voir le profil
-                                    <ExternalLink
-                                      size={15}
-                                    />
-                                  </Link>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-      </PublicLayout>
+                {year.is_current && (
+                  <span className="mt-4 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                    Année actuelle
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </PageContainer>
   );
 }
@@ -2478,100 +2359,82 @@ function ArchiveYearContent() {
 export function AboutPage() {
   return (
     <PageContainer>
-      <PublicLayout>
-        <section className="bg-white">
-          <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-            <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-12">
-              <div className="inline-flex items-center gap-2 rounded-full bg-cyan-50 px-4 py-2 text-sm font-semibold text-cyan-700">
-                <Sparkles size={16} />
-                Tech Campus Club — UAM
-              </div>
+      <PageHeader
+        eyebrow="À propos"
+        title="Tech Campus Club — UAM"
+        description="Une communauté universitaire dédiée à la technologie, à l'apprentissage et à la collaboration."
+        icon={HeartHandshake}
+      />
 
-              <h1 className="mt-6 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">
-                À propos de TCC-UAM
-              </h1>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <AboutCard
+          icon={Target}
+          title="Notre mission"
+          text="Créer un environnement où les étudiants peuvent apprendre, partager leurs connaissances, développer leurs compétences et collaborer sur des projets numériques."
+        />
 
-              <p className="mt-6 text-lg leading-8 text-slate-600">
-                Le Tech Campus Club de l'Université Abdou
-                Moumouni est une communauté étudiante
-                technologique qui rassemble les étudiants,
-                passionnés, bénévoles, formateurs et
-                responsables autour du numérique et de
-                l'innovation.
-              </p>
+        <AboutCard
+          icon={Lightbulb}
+          title="Notre vision"
+          text="Construire une communauté technologique universitaire dynamique, collaborative et capable de contribuer au développement numérique."
+        />
 
-              <div className="mt-10 grid gap-6 md:grid-cols-3">
-                <AboutCard
-                  icon={Users}
-                  title="Communauté"
-                  text="Construire une communauté active, inclusive et collaborative autour des technologies."
-                />
+        <AboutCard
+          icon={Rocket}
+          title="Notre ambition"
+          text="Encourager l'innovation, les projets, la formation pratique et l'engagement communautaire au sein de l'Université Abdou Moumouni."
+        />
+      </div>
 
-                <AboutCard
-                  icon={GraduationCap}
-                  title="Formation"
-                  text="Favoriser l'apprentissage pratique et le développement des compétences numériques."
-                />
-
-                <AboutCard
-                  icon={Award}
-                  title="Innovation"
-                  text="Encourager les projets, les contributions et les initiatives technologiques."
-                />
-              </div>
-
-              <div className="mt-10 rounded-3xl bg-slate-900 p-7 text-white sm:p-8">
-                <div className="flex items-start gap-4">
-                  <div className="rounded-2xl bg-cyan-400/10 p-3 text-cyan-300">
-                    <Sparkles size={25} />
-                  </div>
-
-                  <div>
-                    <h2 className="text-xl font-bold">
-                      Notre vision
-                    </h2>
-
-                    <p className="mt-3 leading-7 text-slate-300">
-                      Faire du campus universitaire un
-                      environnement où chaque étudiant peut
-                      apprendre, expérimenter, collaborer et
-                      contribuer à des projets technologiques
-                      utiles à la communauté.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-10 grid gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 p-5">
-                  <h3 className="font-bold text-slate-950">
-                    Mission
-                  </h3>
-
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    Faciliter l'accès à la formation, aux
-                    événements, aux projets et aux opportunités
-                    technologiques pour les étudiants.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 p-5">
-                  <h3 className="font-bold text-slate-950">
-                    Mémoire du club
-                  </h3>
-
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    Préserver l'historique des membres, des
-                    équipes, des activités et des années
-                    académiques sans supprimer les traces du
-                    passé.
-                  </p>
-                </div>
-              </div>
+      <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
+        <div className="grid gap-8 lg:grid-cols-2 lg:items-center">
+          <div>
+            <div className="flex items-center gap-2 text-cyan-600">
+              <Code2 size={21} />
+              <span className="text-sm font-semibold">
+                Tech Campus Club
+              </span>
             </div>
+
+            <h2 className="mt-3 text-2xl font-bold text-slate-900">
+              Apprendre. Collaborer. Construire.
+            </h2>
+
+            <p className="mt-4 leading-8 text-slate-600">
+              TCC-UAM rassemble les étudiants intéressés par le numérique,
+              l'informatique, l'innovation et les nouvelles technologies.
+              La communauté favorise les échanges, les formations,
+              les événements, les projets et la contribution collective.
+            </p>
           </div>
-        </section>
-      </PublicLayout>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <AboutStat
+              icon={Users}
+              title="Communauté"
+              text="Des membres réunis autour du numérique."
+            />
+
+            <AboutStat
+              icon={GraduationCap}
+              title="Formation"
+              text="Des activités pour développer les compétences."
+            />
+
+            <AboutStat
+              icon={BriefcaseBusiness}
+              title="Projets"
+              text="Des initiatives et réalisations concrètes."
+            />
+
+            <AboutStat
+              icon={HeartHandshake}
+              title="Collaboration"
+              text="Un réseau basé sur le partage et l'entraide."
+            />
+          </div>
+        </div>
+      </section>
     </PageContainer>
   );
 }
@@ -2586,16 +2449,40 @@ function AboutCard({
   text: string;
 }) {
   return (
-    <div className="rounded-3xl border border-slate-200 bg-slate-50 p-6">
-      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-cyan-600 shadow-sm">
-        <Icon size={23} />
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600">
+        <Icon size={24} />
       </div>
 
-      <h2 className="mt-5 text-lg font-bold text-slate-950">
+      <h2 className="mt-5 text-xl font-bold text-slate-900">
         {title}
       </h2>
 
-      <p className="mt-2 text-sm leading-6 text-slate-600">
+      <p className="mt-3 text-sm leading-7 text-slate-600">
+        {text}
+      </p>
+    </div>
+  );
+}
+
+function AboutStat({
+  icon: Icon,
+  title,
+  text,
+}: {
+  icon: React.ElementType;
+  title: string;
+  text: string;
+}) {
+  return (
+    <div className="rounded-2xl bg-slate-50 p-5">
+      <Icon className="text-cyan-600" size={21} />
+
+      <h3 className="mt-3 font-bold text-slate-900">
+        {title}
+      </h3>
+
+      <p className="mt-1 text-sm leading-6 text-slate-500">
         {text}
       </p>
     </div>
