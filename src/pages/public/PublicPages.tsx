@@ -450,6 +450,37 @@ export function EventsPage() {
   return <PageContainer><PageHeader eyebrow="Événements" title="Événements TCC-UAM" description="Retrouvez les événements, rencontres et rendez-vous de la communauté." icon={CalendarDays} />{loading ? <LoadingState /> : events.length ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{events.map(e => <EventCard key={e.id} event={e} />)}</div> : <EmptyState icon={CalendarDays} title="Aucun événement publié" />}</PageContainer>;
 }
 
+// export function EventPage() {
+//   const { slug } = useParams();
+//   const [event, setEvent] = useState<AnyRecord | null>(null);
+//   const [message, setMessage] = useState("");
+//   const [code, setCode] = useState("");
+//   const [qr, setQr] = useState("");
+//   const [loading, setLoading] = useState(true);
+
+//   useEffect(() => { supabase.from("events").select("*").eq("slug", slug).maybeSingle().then(({ data }) => { setEvent(data); setLoading(false); }); }, [slug]);
+
+//   async function register() {
+//     setMessage("Inscription en cours...");
+//     const { data: auth } = await supabase.auth.getUser();
+//     if (!auth.user) { setMessage("Connectez-vous ou créez votre compte pour vous inscrire."); return; }
+//     if (!event?.id) return;
+//     const { data, error } = await supabase.rpc("register_to_event", { p_event_id: event.id });
+//     if (error) { setMessage(error.message); return; }
+//     const row = data?.[0];
+//     if (!row) { setMessage("Inscription impossible."); return; }
+//     setCode(row.registration_code || "");
+//     if (row.qr_token) setQr(await QRCode.toDataURL(row.qr_token, { width: 240, margin: 2 }));
+//     setMessage("Inscription confirmée. Conservez ce QR pour le contrôle de présence.");
+//   }
+
+//   if (loading) return <PageContainer><LoadingState /></PageContainer>;
+//   if (!event) return <PageContainer><EmptyState icon={CalendarDays} title="Événement introuvable" /></PageContainer>;
+
+//   return <PageContainer><Link to="/evenements" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"><ArrowLeft size={17} />Retour aux événements</Link><div className="grid gap-6 lg:grid-cols-3"><Card className="lg:col-span-2"><h1 className="text-3xl font-black text-slate-900">{titleOf(event)}</h1><p className="mt-5 whitespace-pre-wrap leading-7 text-slate-600">{descOf(event) || "Aucune description disponible."}</p></Card><Card><div className="space-y-3 text-sm text-slate-600"><div><Clock className="mr-2 inline" size={16} />{formatDateTime(event.start_at || event.starts_at)}</div>{event.location && <div><MapPin className="mr-2 inline" size={16} />{event.location}</div>}</div><button onClick={register} className="mt-6 w-full rounded-xl bg-cyan-600 px-4 py-3 font-semibold text-white hover:bg-cyan-700">S'inscrire</button>{message && <p className="mt-3 text-sm text-cyan-700">{message}</p>}{code && <div className="mt-5 rounded-xl bg-slate-50 p-4 text-center"><div className="font-mono font-bold">{code}</div>{qr && <img src={qr} alt="QR d'inscription" className="mx-auto mt-3 h-52 w-52" />}</div>}</Card></div></PageContainer>;
+// }
+
+
 export function EventPage() {
   const { slug } = useParams();
   const [event, setEvent] = useState<AnyRecord | null>(null);
@@ -457,28 +488,248 @@ export function EventPage() {
   const [code, setCode] = useState("");
   const [qr, setQr] = useState("");
   const [loading, setLoading] = useState(true);
+  const [registering, setRegistering] = useState(false);
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
 
-  useEffect(() => { supabase.from("events").select("*").eq("slug", slug).maybeSingle().then(({ data }) => { setEvent(data); setLoading(false); }); }, [slug]);
+  useEffect(() => {
+    supabase
+      .from("events")
+      .select("*")
+      .eq("slug", slug)
+      .maybeSingle()
+      .then(({ data }) => {
+        setEvent(data);
+        setLoading(false);
+      });
+  }, [slug]);
 
-  async function register() {
-    setMessage("Inscription en cours...");
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) { setMessage("Connectez-vous ou créez votre compte pour vous inscrire."); return; }
-    if (!event?.id) return;
-    const { data, error } = await supabase.rpc("register_to_event", { p_event_id: event.id });
-    if (error) { setMessage(error.message); return; }
-    const row = data?.[0];
-    if (!row) { setMessage("Inscription impossible."); return; }
-    setCode(row.registration_code || "");
-    if (row.qr_token) setQr(await QRCode.toDataURL(row.qr_token, { width: 240, margin: 2 }));
-    setMessage("Inscription confirmée. Conservez ce QR pour le contrôle de présence.");
+  async function showRegistration(userId: string, eventId: string) {
+    const { data: registration, error } = await supabase
+      .from("event_registrations")
+      .select("registration_code, qr_token")
+      .eq("event_id", eventId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Erreur récupération inscription :", error);
+      return false;
+    }
+
+    if (!registration) {
+      return false;
+    }
+
+    setAlreadyRegistered(true);
+    setCode(registration.registration_code || "");
+
+    if (registration.qr_token) {
+      setQr(
+        await QRCode.toDataURL(registration.qr_token, {
+          width: 240,
+          margin: 2,
+        })
+      );
+    }
+
+    return true;
   }
 
-  if (loading) return <PageContainer><LoadingState /></PageContainer>;
-  if (!event) return <PageContainer><EmptyState icon={CalendarDays} title="Événement introuvable" /></PageContainer>;
+  async function register() {
+    if (registering) return;
 
-  return <PageContainer><Link to="/evenements" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"><ArrowLeft size={17} />Retour aux événements</Link><div className="grid gap-6 lg:grid-cols-3"><Card className="lg:col-span-2"><h1 className="text-3xl font-black text-slate-900">{titleOf(event)}</h1><p className="mt-5 whitespace-pre-wrap leading-7 text-slate-600">{descOf(event) || "Aucune description disponible."}</p></Card><Card><div className="space-y-3 text-sm text-slate-600"><div><Clock className="mr-2 inline" size={16} />{formatDateTime(event.start_at || event.starts_at)}</div>{event.location && <div><MapPin className="mr-2 inline" size={16} />{event.location}</div>}</div><button onClick={register} className="mt-6 w-full rounded-xl bg-cyan-600 px-4 py-3 font-semibold text-white hover:bg-cyan-700">S'inscrire</button>{message && <p className="mt-3 text-sm text-cyan-700">{message}</p>}{code && <div className="mt-5 rounded-xl bg-slate-50 p-4 text-center"><div className="font-mono font-bold">{code}</div>{qr && <img src={qr} alt="QR d'inscription" className="mx-auto mt-3 h-52 w-52" />}</div>}</Card></div></PageContainer>;
+    setRegistering(true);
+    setMessage("Vérification de votre inscription...");
+
+    const { data: auth } = await supabase.auth.getUser();
+
+    if (!auth.user) {
+      setMessage("Connectez-vous ou créez votre compte pour vous inscrire.");
+      setRegistering(false);
+      return;
+    }
+
+    if (!event?.id) {
+      setMessage("Événement introuvable.");
+      setRegistering(false);
+      return;
+    }
+
+    // Vérifier si l'utilisateur est déjà inscrit.
+    const existing = await showRegistration(auth.user.id, event.id);
+
+    if (existing) {
+      setMessage("Vous êtes déjà inscrit à cet événement.");
+      setRegistering(false);
+      return;
+    }
+
+    // Création de l'inscription.
+    const { data, error } = await supabase.rpc("register_to_event", {
+      p_event_id: event.id,
+    });
+
+    if (error) {
+      // Protection contre une double inscription concurrente.
+      if (error.code === "23505") {
+        const existingAfterConflict = await showRegistration(
+          auth.user.id,
+          event.id
+        );
+
+        if (existingAfterConflict) {
+          setMessage("Vous êtes déjà inscrit à cet événement.");
+        } else {
+          setMessage("Une inscription existe déjà pour cet événement.");
+        }
+
+        setRegistering(false);
+        return;
+      }
+
+      console.error("Erreur inscription :", error);
+      setMessage("Impossible de finaliser l'inscription. Veuillez réessayer.");
+      setRegistering(false);
+      return;
+    }
+
+    const row = data?.[0];
+
+    if (!row) {
+      setMessage("Inscription impossible.");
+      setRegistering(false);
+      return;
+    }
+
+    setAlreadyRegistered(true);
+    setCode(row.registration_code || "");
+
+    if (row.qr_token) {
+      setQr(
+        await QRCode.toDataURL(row.qr_token, {
+          width: 240,
+          margin: 2,
+        })
+      );
+    }
+
+    setMessage(
+      "Inscription confirmée. Conservez ce QR pour le contrôle de présence."
+    );
+
+    setRegistering(false);
+  }
+
+  if (loading) {
+    return (
+      <PageContainer>
+        <LoadingState />
+      </PageContainer>
+    );
+  }
+
+  if (!event) {
+    return (
+      <PageContainer>
+        <EmptyState
+          icon={CalendarDays}
+          title="Événement introuvable"
+        />
+      </PageContainer>
+    );
+  }
+
+  return (
+    <PageContainer>
+      <Link
+        to="/evenements"
+        className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"
+      >
+        <ArrowLeft size={17} />
+        Retour aux événements
+      </Link>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <h1 className="text-3xl font-black text-slate-900">
+            {titleOf(event)}
+          </h1>
+
+          <p className="mt-5 whitespace-pre-wrap leading-7 text-slate-600">
+            {descOf(event) || "Aucune description disponible."}
+          </p>
+        </Card>
+
+        <Card>
+          <div className="space-y-3 text-sm text-slate-600">
+            <div>
+              <Clock className="mr-2 inline" size={16} />
+              {formatDateTime(event.start_at || event.starts_at)}
+            </div>
+
+            {event.location && (
+              <div>
+                <MapPin className="mr-2 inline" size={16} />
+                {event.location}
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={register}
+            disabled={registering}
+            className="mt-6 w-full rounded-xl bg-cyan-600 px-4 py-3 font-semibold text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {registering
+              ? "Vérification..."
+              : alreadyRegistered
+                ? "Voir mon inscription"
+                : "S'inscrire"}
+          </button>
+
+          {message && (
+            <p
+              className={`mt-3 text-sm ${
+                alreadyRegistered
+                  ? "text-amber-700"
+                  : "text-cyan-700"
+              }`}
+            >
+              {message}
+            </p>
+          )}
+
+          {code && (
+            <div className="mt-5 rounded-xl bg-slate-50 p-4 text-center">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Code d'inscription
+              </p>
+
+              <div className="font-mono font-bold text-slate-900">
+                {code}
+              </div>
+
+              {qr && (
+                <>
+                  <p className="mt-4 text-xs text-slate-500">
+                    Présentez ce QR lors du contrôle de présence.
+                  </p>
+
+                  <img
+                    src={qr}
+                    alt="QR d'inscription"
+                    className="mx-auto mt-3 h-52 w-52"
+                  />
+                </>
+              )}
+            </div>
+          )}
+        </Card>
+      </div>
+    </PageContainer>
+  );
 }
+
 
 /* ACTIVITIES */
 export function ActivitiesPage({ detail = false }: ActivitiesPageProps) {
