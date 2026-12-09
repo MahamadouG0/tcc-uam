@@ -412,22 +412,87 @@ export function MemberPage() {
   return (
     <PageContainer>
       <Link to="/communaute" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"><ArrowLeft size={17} />Retour à la communauté</Link>
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div className="h-32 bg-gradient-to-r from-slate-950 via-slate-900 to-cyan-900" />
-        <div className="-mt-12 px-6 pb-8 sm:px-10">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
-            {member.avatar_url ? <img src={member.avatar_url} alt={memberName(member)} className="h-28 w-28 rounded-2xl border-4 border-white object-cover shadow-md" /> : <div className="flex h-28 w-28 items-center justify-center rounded-2xl border-4 border-white bg-cyan-100 text-cyan-700 shadow-md"><UserRound size={48} /></div>}
-            <div className="pb-1"><h1 className="text-3xl font-bold text-slate-900">{memberName(member)}</h1><p className="mt-1 font-medium text-cyan-700">{memberRole(member)}</p><p className="mt-1 font-mono text-xs text-slate-400">{member.public_id}</p></div>
+      <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="relative h-36 overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-900 sm:h-44">
+          <div className="absolute -right-16 -top-24 h-56 w-56 rounded-full bg-cyan-400/15 blur-3xl" />
+          <div className="absolute -bottom-20 left-1/3 h-48 w-48 rounded-full bg-blue-500/10 blur-3xl" />
+          <div className="absolute inset-x-0 bottom-0 h-px bg-white/10" />
+        </div>
+
+        <div className="relative px-5 pb-8 sm:px-8 lg:px-10">
+          <div className="relative -mt-14 flex min-w-0 flex-col gap-5 sm:-mt-16 sm:grid sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-end sm:gap-6">
+            <div className="relative z-10 shrink-0">
+              {member.avatar_url ? (
+                <img
+                  src={member.avatar_url}
+                  alt={memberName(member)}
+                  className="h-28 w-28 rounded-2xl border-4 border-white object-cover shadow-lg sm:h-32 sm:w-32"
+                />
+              ) : (
+                <div className="flex h-28 w-28 items-center justify-center rounded-2xl border-4 border-white bg-cyan-100 text-cyan-700 shadow-lg sm:h-32 sm:w-32">
+                  <UserRound size={48} />
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0 pt-0 sm:pb-1 sm:pt-16">
+              <h1 className="max-w-full break-words text-2xl font-black leading-tight tracking-tight text-slate-950 sm:text-3xl lg:text-4xl">
+                {memberName(member)}
+              </h1>
+              <p className="mt-2 max-w-full break-words text-base font-semibold text-cyan-700">
+                {memberRole(member)}
+              </p>
+              {member.public_id && (
+                <p className="mt-1 max-w-full break-all font-mono text-xs font-medium text-slate-400">
+                  {member.public_id}
+                </p>
+              )}
+            </div>
           </div>
-          {member.bio && <p className="mt-7 max-w-3xl whitespace-pre-wrap leading-7 text-slate-600">{member.bio}</p>}
-          {member.skills?.length > 0 && <div className="mt-6 flex flex-wrap gap-2">{member.skills.map((s: string) => <span key={s} className="rounded-full bg-cyan-50 px-3 py-1 text-sm text-cyan-700">{s}</span>)}</div>}
-          <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+
+          {member.bio && (
+            <div className="mt-7 max-w-4xl rounded-2xl border border-slate-100 bg-slate-50/80 p-5">
+              <p className="break-words whitespace-pre-wrap text-sm leading-7 text-slate-600 sm:text-base">
+                {member.bio}
+              </p>
+            </div>
+          )}
+
+          {member.skills?.length > 0 && (
+            <div className="mt-6">
+              <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">Compétences</h2>
+              <div className="flex flex-wrap gap-2">
+                {member.skills.map((skill: string) => (
+                  <span
+                    key={skill}
+                    className="max-w-full break-words rounded-full bg-cyan-50 px-3 py-1.5 text-sm text-cyan-700"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-7 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {member.field_of_study && <InfoBox label="Domaine" value={member.field_of_study} icon={BookOpen} />}
             {member.university && <InfoBox label="Université" value={member.university} icon={Users} />}
             {member.city && <InfoBox label="Ville" value={member.city} icon={MapPin} />}
             {member.email && <InfoBox label="Email" value={member.email} icon={Globe} />}
           </div>
-          {socials.length > 0 && <div className="mt-8"><h2 className="mb-3 text-lg font-bold text-slate-900">Présence en ligne</h2><div className="flex flex-wrap gap-3">{social("github") && <SocialButton href={social("github")!} label="GitHub" icon={Github} />}{social("portfolio") && <SocialButton href={social("portfolio")!} label="Portfolio" icon={Globe} />}{social("linkedin") && <SocialButton href={social("linkedin")!} label="LinkedIn" icon={Linkedin} />}{social("facebook") && <SocialButton href={social("facebook")!} label="Facebook" icon={Facebook} />}{social("website") && <SocialButton href={social("website")!} label="Website" icon={Globe} />}</div></div>}
+
+          {socials.length > 0 && (
+            <div className="mt-8 min-w-0">
+              <h2 className="mb-3 text-lg font-bold text-slate-900">Présence en ligne</h2>
+              <div className="flex flex-wrap gap-3">
+                {social("github") && <SocialButton href={social("github")!} label="GitHub" icon={Github} />}
+                {social("portfolio") && <SocialButton href={social("portfolio")!} label="Portfolio" icon={Globe} />}
+                {social("linkedin") && <SocialButton href={social("linkedin")!} label="LinkedIn" icon={Linkedin} />}
+                {social("facebook") && <SocialButton href={social("facebook")!} label="Facebook" icon={Facebook} />}
+                {social("website") && <SocialButton href={social("website")!} label="Website" icon={Globe} />}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </PageContainer>
