@@ -459,6 +459,9 @@ export function EventPage() {
   const [loading, setLoading] = useState(true);
   const [registering, setRegistering] = useState(false);
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
+  const [registrationStatus, setRegistrationStatus] = useState("registered");
+  const [registeredAt, setRegisteredAt] = useState("");
+  const [profile, setProfile] = useState<AnyRecord | null>(null);
 
   useEffect(() => {
     supabase
@@ -466,8 +469,18 @@ export function EventPage() {
       .select("*")
       .eq("slug", slug)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(async ({ data }) => {
         setEvent(data);
+        const { data: auth } = await supabase.auth.getUser();
+        if (auth.user && data?.id) {
+          const { data: memberProfile } = await supabase
+            .from("profiles")
+            .select("display_name, first_name, last_name, public_id")
+            .eq("id", auth.user.id)
+            .maybeSingle();
+          setProfile(memberProfile || null);
+          await showRegistration(auth.user.id, data.id);
+        }
         setLoading(false);
       });
   }, [slug]);
@@ -475,7 +488,7 @@ export function EventPage() {
   async function showRegistration(userId: string, eventId: string) {
     const { data: registration, error } = await supabase
       .from("event_registrations")
-      .select("registration_code, qr_token")
+      .select("registration_code, qr_token, status, registered_at")
       .eq("event_id", eventId)
       .eq("user_id", userId)
       .maybeSingle();
@@ -491,6 +504,8 @@ export function EventPage() {
 
     setAlreadyRegistered(true);
     setCode(registration.registration_code || "");
+    setRegistrationStatus(registration.status || "registered");
+    setRegisteredAt(registration.registered_at || "");
 
     if (registration.qr_token) {
       setQr(
@@ -517,6 +532,13 @@ export function EventPage() {
       setRegistering(false);
       return;
     }
+
+    const { data: memberProfile } = await supabase
+      .from("profiles")
+      .select("display_name, first_name, last_name, public_id")
+      .eq("id", auth.user.id)
+      .maybeSingle();
+    setProfile(memberProfile || null);
 
     if (!event?.id) {
       setMessage("Événement introuvable.");
@@ -572,6 +594,8 @@ export function EventPage() {
 
     setAlreadyRegistered(true);
     setCode(row.registration_code || "");
+    setRegistrationStatus("registered");
+    setRegisteredAt(new Date().toISOString());
 
     if (row.qr_token) {
       setQr(
@@ -670,25 +694,23 @@ export function EventPage() {
 
           {code && (
             <div className="mt-5 rounded-xl bg-slate-50 p-4 text-center">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Code d'inscription
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Ticket d'inscription
               </p>
-
-              <div className="font-mono font-bold text-slate-900">
-                {code}
-              </div>
-
+              {profile && (
+                <p className="mt-3 text-sm text-slate-600">Participant : <span className="font-semibold text-slate-900">{memberName(profile)}</span></p>
+              )}
+              <p className="mt-3 text-sm font-bold text-slate-900">{titleOf(event)}</p>
+              <p className="mt-1 text-xs text-slate-500">{formatDateTime(event.start_at || event.starts_at)}</p>
+              {event.location && <p className="mt-1 text-xs text-slate-500">{event.location}</p>}
+              <div className="mt-3 font-mono font-bold text-slate-900">{code}</div>
+              <p className="mt-2 text-xs text-slate-500">Statut : {registrationStatus === "registered" ? "Inscrit" : registrationStatus}</p>
+              {registeredAt && <p className="mt-1 text-xs text-slate-500">Inscrit le {formatDateTime(registeredAt)}</p>}
               {qr && (
                 <>
-                  <p className="mt-4 text-xs text-slate-500">
-                    Présentez ce QR lors du contrôle de présence.
-                  </p>
-
-                  <img
-                    src={qr}
-                    alt="QR d'inscription"
-                    className="mx-auto mt-3 h-52 w-52"
-                  />
+                  <p className="mt-4 text-xs text-slate-500">Présentez ce QR lors du contrôle de présence.</p>
+                  <img src={qr} alt="QR d'inscription" className="mx-auto mt-3 h-52 w-52" />
+                  <p className="mt-2 text-xs text-slate-500">Le QR contient uniquement un jeton sécurisé lié à cette inscription.</p>
                 </>
               )}
             </div>
@@ -728,19 +750,137 @@ export function TrainingsPage() {
   const { slug } = useParams();
   const [rows, setRows] = useState<AnyRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [registering, setRegistering] = useState(false);
+  const [message, setMessage] = useState("");
+  const [registration, setRegistration] = useState<AnyRecord | null>(null);
+  const [profile, setProfile] = useState<AnyRecord | null>(null);
+  const [qr, setQr] = useState("");
 
   useEffect(() => {
     let query = supabase.from("trainings").select("*");
     if (slug) query = query.eq("slug", slug);
-    query.then(({ data }) => { setRows((data || []).filter(published)); setLoading(false); });
+    query.then(async ({ data }) => {
+      const trainingRows = (data || []).filter(published);
+      setRows(trainingRows);
+
+      if (slug && trainingRows[0]) {
+        const { data: auth } = await supabase.auth.getUser();
+        if (auth.user) {
+          const [{ data: p }, { data: r }] = await Promise.all([
+            supabase.from("profiles").select("display_name,first_name,last_name,public_id").eq("id", auth.user.id).maybeSingle(),
+            supabase.from("training_registrations").select("*").eq("training_id", trainingRows[0].id).eq("user_id", auth.user.id).neq("status", "cancelled").maybeSingle(),
+          ]);
+          setProfile(p || null);
+          if (r) {
+            setRegistration(r);
+            if (r.qr_token) {
+              setQr(await QRCode.toDataURL(r.qr_token, { width: 240, margin: 2 }));
+            }
+          }
+        }
+      }
+      setLoading(false);
+    });
   }, [slug]);
+
+  async function register() {
+    if (registering) return;
+    setRegistering(true);
+    setMessage("Vérification de votre inscription...");
+
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) {
+      setMessage("Connectez-vous ou créez votre compte pour vous inscrire.");
+      setRegistering(false);
+      return;
+    }
+
+    const training = rows[0];
+    if (!training?.id) {
+      setMessage("Formation introuvable.");
+      setRegistering(false);
+      return;
+    }
+
+    const { data, error } = await supabase.rpc("register_to_training", {
+      p_training_id: training.id,
+    });
+
+    if (error) {
+      if (error.code === "23505") {
+        const { data: existing } = await supabase
+          .from("training_registrations")
+          .select("*")
+          .eq("training_id", training.id)
+          .eq("user_id", auth.user.id)
+          .neq("status", "cancelled")
+          .maybeSingle();
+        if (existing) {
+          setRegistration(existing);
+          if (existing.qr_token) setQr(await QRCode.toDataURL(existing.qr_token, { width: 240, margin: 2 }));
+          setMessage("Vous êtes déjà inscrit à cette formation.");
+        } else {
+          setMessage("Impossible de finaliser l'inscription.");
+        }
+      } else {
+        console.error("Erreur inscription formation :", error);
+        setMessage("Impossible de finaliser l'inscription. Veuillez réessayer.");
+      }
+      setRegistering(false);
+      return;
+    }
+
+    const row = data?.[0];
+    if (!row) {
+      setMessage("Inscription impossible.");
+      setRegistering(false);
+      return;
+    }
+
+    setRegistration({
+      id: row.registration_id,
+      registration_code: row.registration_code,
+      qr_token: row.qr_token,
+      status: "registered",
+      registered_at: new Date().toISOString(),
+    });
+    if (row.qr_token) setQr(await QRCode.toDataURL(row.qr_token, { width: 240, margin: 2 }));
+    setMessage("Inscription confirmée. Conservez ce QR pour votre ticket.");
+    setRegistering(false);
+  }
 
   if (loading) return <PageContainer><LoadingState /></PageContainer>;
 
   if (slug) {
     const training = rows[0];
     if (!training) return <PageContainer><EmptyState icon={GraduationCap} title="Formation introuvable" /></PageContainer>;
-    return <PageContainer><Link to="/formations" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"><ArrowLeft size={17} />Retour aux formations</Link><Card><p className="text-xs font-bold uppercase tracking-wide text-orange-600">Formation</p><h1 className="mt-2 text-3xl font-black text-slate-900">{titleOf(training)}</h1>{training.duration && <p className="mt-3 text-sm text-slate-500">Durée : {training.duration}</p>}<p className="mt-6 whitespace-pre-wrap leading-7 text-slate-600">{descOf(training) || "Aucune description disponible."}</p></Card></PageContainer>;
+    const name = profile ? memberName(profile) : "";
+    return <PageContainer>
+      <Link to="/formations" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700"><ArrowLeft size={17} />Retour aux formations</Link>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <p className="text-xs font-bold uppercase tracking-wide text-orange-600">Formation</p>
+          <h1 className="mt-2 text-3xl font-black text-slate-900">{titleOf(training)}</h1>
+          {training.start_at && <p className="mt-4 text-sm text-slate-500">{formatDateTime(training.start_at)}{training.end_at ? ` → ${formatDateTime(training.end_at)}` : ""}</p>}
+          {training.duration && <p className="mt-2 text-sm text-slate-500">Durée : {training.duration}</p>}
+          <p className="mt-6 whitespace-pre-wrap leading-7 text-slate-600">{descOf(training) || "Aucune description disponible."}</p>
+        </Card>
+        <Card>
+          <h2 className="text-lg font-black">Inscription</h2>
+          {name && <p className="mt-3 text-sm text-slate-500">Participant : <span className="font-semibold text-slate-900">{name}</span></p>}
+          <button onClick={register} disabled={registering || !!registration} className="mt-5 w-full rounded-xl bg-orange-600 px-4 py-3 font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60">
+            {registering ? "Vérification..." : registration ? "Voir mon inscription" : "S'inscrire"}
+          </button>
+          {message && <p className="mt-3 text-sm text-cyan-700">{message}</p>}
+          {registration && <div className="mt-5 rounded-xl bg-slate-50 p-4 text-center">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Ticket de formation</p>
+            <div className="mt-2 font-mono font-bold text-slate-900">{registration.registration_code || "—"}</div>
+            <p className="mt-2 text-xs text-slate-500">Statut : {registration.status === "registered" ? "Inscrit" : registration.status}</p>
+            {qr && <img src={qr} alt="QR d'inscription" className="mx-auto mt-4 h-52 w-52" />}
+          </div>}
+        </Card>
+      </div>
+    </PageContainer>;
   }
 
   return <PageContainer><PageHeader eyebrow="Formations" title="Formations" description="Développez vos compétences avec la communauté." icon={GraduationCap} />{rows.length ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{rows.map(t => <TrainingCard key={t.id} training={t} />)}</div> : <EmptyState icon={GraduationCap} title="Aucune formation publiée" />}</PageContainer>;
