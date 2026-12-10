@@ -48,3 +48,11 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   --tcc-text: #f8fafc;
   --tcc-muted: #94a3b8;
 }
+
+
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { background: #fff !important; }
+  header, footer, .print\:hidden { display: none !important; }
+  .certificate-sheet { box-shadow: none !important; }
+}

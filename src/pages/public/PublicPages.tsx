@@ -951,6 +951,79 @@ export function TrainingsPage() {
   return <PageContainer><PageHeader eyebrow="Formations" title="Formations" description="Développez vos compétences avec la communauté." icon={GraduationCap} />{rows.length ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{rows.map(t => <TrainingCard key={t.id} training={t} />)}</div> : <EmptyState icon={GraduationCap} title="Aucune formation publiée" />}</PageContainer>;
 }
 
+/* CERTIFICATE VIEW / PRINT */
+export function CertificatePage() {
+  const { certificateNumber } = useParams();
+  const [certificate, setCertificate] = useState<AnyRecord | null>(null);
+  const [qr, setQr] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const q = (certificateNumber || "").trim();
+      if (!q) { setLoading(false); return; }
+      const { data, error } = await supabase.rpc("verify_certificate", { p_certificate_number: q });
+      const row = Array.isArray(data) ? data[0] || null : data || null;
+      if (!active) return;
+      if (error) setMessage("Impossible de vérifier ce certificat.");
+      else if (!row) setMessage("Certificat introuvable ou non valide.");
+      else {
+        setCertificate(row);
+        const verifyUrl = `${window.location.origin}/certificats/verifier/${encodeURIComponent(q)}`;
+        try { setQr(await QRCode.toDataURL(verifyUrl, { width: 220, margin: 2 })); } catch { setQr(""); }
+      }
+      setLoading(false);
+    })();
+    return () => { active = false; };
+  }, [certificateNumber]);
+
+  function printCertificate() { window.print(); }
+
+  if (loading) return <PageContainer><PageHeader eyebrow="Certificats" title="Certificat TCC-UAM" description="Chargement du certificat..." icon={ShieldCheck} /></PageContainer>;
+  if (message || !certificate) return <PageContainer><PageHeader eyebrow="Certificats" title="Certificat introuvable" description="Le document demandé ne peut pas être affiché." icon={ShieldCheck} /><Card className="mx-auto max-w-2xl"><p className="text-sm text-red-600">{message || "Certificat introuvable ou non valide."}</p><Link className="mt-5 inline-flex rounded-xl border px-4 py-2 font-semibold" to="/certificats/verifier">Vérifier un autre certificat</Link></Card></PageContainer>;
+
+  const valid = certificate.status === "valid";
+  return <PageContainer>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <Link to="/certificats/verifier" className="inline-flex items-center gap-2 text-sm font-semibold text-tcc-pink"><ArrowLeft size={16}/> Vérifier un certificat</Link>
+      <button onClick={printCertificate} className="rounded-xl bg-gray-900 px-4 py-2 text-sm font-semibold text-white dark:bg-white dark:text-gray-900">Imprimer / Enregistrer en PDF</button>
+    </div>
+    <div className="certificate-sheet mx-auto max-w-4xl rounded-2xl border-4 border-double border-cyan-700 bg-white p-6 text-slate-900 shadow-xl sm:p-10 print:max-w-none print:rounded-none print:border-4 print:shadow-none">
+      <div className="border border-cyan-100 p-6 sm:p-10">
+        <div className="text-center">
+          <div className="text-xs font-bold uppercase tracking-[0.3em] text-cyan-700">Tech Campus Club</div>
+          <div className="mt-2 text-sm font-semibold text-slate-500">Université Abdou Moumouni</div>
+          <div className="mx-auto mt-6 h-px max-w-xl bg-cyan-200" />
+          <h1 className="mt-7 text-3xl font-black uppercase tracking-wide sm:text-5xl">Certificat</h1>
+          <p className="mt-2 text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">de participation / formation</p>
+          <p className="mt-10 text-sm text-slate-500">Ce certificat est officiellement attribué à</p>
+          <div className="mt-3 break-words text-3xl font-black sm:text-4xl">{certificate.display_name || "Membre TCC-UAM"}</div>
+          <p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-slate-600">Pour avoir satisfait aux conditions requises et complété l'activité de formation indiquée ci-dessous.</p>
+          <div className="mx-auto mt-8 max-w-2xl rounded-2xl bg-slate-50 p-6">
+            <div className="text-xl font-black break-words sm:text-2xl">{certificate.title || "Formation TCC-UAM"}</div>
+            <div className="mt-3 text-sm text-slate-500">Délivré le {certificate.issued_at ? new Date(certificate.issued_at).toLocaleDateString("fr-FR", { dateStyle: "long" }) : "—"}</div>
+          </div>
+        </div>
+        <div className="mt-10 flex flex-col items-center justify-between gap-8 border-t border-slate-200 pt-8 sm:flex-row">
+          <div className="text-sm text-slate-500">
+            <div className="font-bold text-slate-800">Numéro du certificat</div>
+            <div className="mt-1 font-mono break-all">{certificate.certificate_number}</div>
+            {certificate.member_public_id && <div className="mt-3"><span className="font-bold text-slate-800">ID membre :</span> {certificate.member_public_id}</div>}
+            <div className={`mt-3 font-bold ${valid ? "text-green-700" : "text-red-700"}`}>{valid ? "CERTIFICAT VALIDE" : "CERTIFICAT RÉVOQUÉ"}</div>
+          </div>
+          <div className="text-center">
+            {qr && <img src={qr} alt="QR de vérification du certificat" className="h-44 w-44" />}
+            <div className="mt-2 text-xs font-semibold text-slate-500">Scanner pour vérifier</div>
+          </div>
+        </div>
+        <div className="mt-8 text-center text-xs text-slate-400">Vérification publique : {window.location.origin}/certificats/verifier/{certificate.certificate_number}</div>
+      </div>
+    </div>
+  </PageContainer>;
+}
+
 /* CERTIFICATE VERIFICATION */
 export function VerifyCertificatePage() {
   const { certificateNumber } = useParams();

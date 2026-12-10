@@ -67,3 +67,23 @@
 - Attribution automatique des badges selon les critères existants.
 - Génération automatique d'un certificat valide lors de la fin d'une formation (`progress = 100` ou `status = completed`).
 - Le certificat automatique conserve un numéro unique et un token de vérification.
+
+## Centre de certificats — 2026-12-10
+
+- Page publique `/certificats/:certificateNumber` pour afficher un certificat validé.
+- Mise en page officielle imprimable au format A4.
+- QR de vérification intégré au certificat.
+- Bouton « Imprimer / Enregistrer en PDF » via l'impression native du navigateur.
+- L'espace membre « Mes certificats » permet d'ouvrir, imprimer et vérifier chaque certificat valide.
+- Vérification publique normalisée et insensible à la casse sur le numéro du certificat.
+- Migration: `202612100003_certificate_center.sql`.
+
+## Centre de certificats — 2026-12-10
+
+- Page publique `/certificats/:certificateNumber` pour afficher un certificat validé.
+- Mise en page officielle imprimable au format A4.
+- QR de vérification intégré au certificat.
+- Bouton « Imprimer / Enregistrer en PDF » via l'impression native du navigateur.
+- L'espace membre « Mes certificats » permet d'ouvrir, imprimer et vérifier chaque certificat valide.
+- Vérification publique normalisée et insensible à la casse sur le numéro du certificat.
+- Migration: `202612100003_certificate_center.sql`.
