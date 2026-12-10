@@ -58,11 +58,12 @@
 - Actualisation manuelle des données.
 - Affichage du nom complet, identifiant public, contenu, présence, méthode et date/heure.
 
-## Dernière amélioration — contrôle de présence unifié
-- `/admin/presence` devient un espace complet de contrôle et d'historique.
-- Sélection du type Événement / Formation et du contenu concerné.
-- Contrôle manuel par QR/token, identifiant public ou téléphone.
-- Historique unifié des contrôles avec membre, contenu, type, date/heure, méthode et statut.
-- Nouvelle table `training_attendances` pour distinguer correctement inscription et présence aux formations.
-- Nouvelle RPC `check_in_registration` pour centraliser le contrôle de présence des événements et formations.
-- Le scanner caméra `/scanner` utilise désormais la RPC unifiée et peut contrôler les tickets des deux types de contenu.
+## 2026-12-10 — Automatisation badges et certificats
+
+- Ajout du contrôle de présence unifié événements/formations.
+- Ajout de `training_attendances` avec RLS.
+- Ajout de `check_in_registration(...)` pour le scanner QR et les contrôles manuels.
+- Ajout de `evaluate_member_achievements(...)`.
+- Attribution automatique des badges selon les critères existants.
+- Génération automatique d'un certificat valide lors de la fin d'une formation (`progress = 100` ou `status = completed`).
+- Le certificat automatique conserve un numéro unique et un token de vérification.
