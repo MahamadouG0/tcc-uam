@@ -271,9 +271,89 @@ export function MyTrainingsPage() {
 }
 
 export function MyParticipationsPage() {
-  const [rows,setRows]=useState<any[]>([]); const [loading,setLoading]=useState(true);
-  useEffect(()=>{me().then(async u=>{if(!u)return;const {data,error}=await supabase.from("event_attendances").select("id,event_id,registration_id,checked_in_at,method,status").eq("user_id",u.id).order("checked_in_at",{ascending:false});if(error)console.error(error);const eventIds=[...(new Set((data||[]).map(x=>x.event_id)))];const regIds=[...(new Set((data||[]).map(x=>x.registration_id)))];const [{data:events},{data:regs}]=await Promise.all([eventIds.length?supabase.from("events").select("id,title,start_at,end_at,location").in("id",eventIds):Promise.resolve({data:[] as any[]}),regIds.length?supabase.from("event_registrations").select("id,registration_code,status").in("id",regIds):Promise.resolve({data:[] as any[]})]);const em=new Map((events||[]).map(x=>[x.id,x]));const rm=new Map((regs||[]).map(x=>[x.id,x]));setRows((data||[]).map(x=>({...x,event:em.get(x.event_id),registration:rm.get(x.registration_id)})));setLoading(false);});},[]);
-  return <MemberPageShell title="Mes participations">{loading?<Empty text="Chargement..."/>:rows.length?<div className="space-y-4">{rows.map(x=><Card key={x.id}><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-xs font-bold uppercase tracking-wide text-gray-500">Participation</div><h3 className="mt-1 text-lg font-black">{x.event?.title||"Événement"}</h3></div><StatusBadge status={x.status||"present"} attended/></div><div className="mt-4 grid gap-3 text-sm md:grid-cols-2"><div><CalendarDays className="mr-2 inline" size={16}/>{formatDate(x.event?.start_at)}</div><div><MapPin className="mr-2 inline" size={16}/>{x.event?.location||"—"}</div><div><CheckCircle2 className="mr-2 inline" size={16}/>Présence validée</div><div><Clock3 className="mr-2 inline" size={16}/>Check-in : {formatDate(x.checked_in_at)}</div><div><QrCode className="mr-2 inline" size={16}/>Méthode : {x.method||"—"}</div><div><IdCard className="mr-2 inline" size={16}/>Inscription : {x.registration?.registration_code||"—"}</div></div></Card>)}</div>:<Empty text="Aucune participation validée. Une inscription ne vaut pas présence : seules les présences enregistrées apparaissent ici."/>}</MemberPageShell>;
+  const [rows, setRows] = useState<MemberRegistration[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    me().then(async (u) => {
+      if (!u) return;
+      const registrations = await loadMemberRegistrations(u.id);
+      setRows(registrations.filter((registration) => registration.attended));
+      setLoading(false);
+    });
+  }, []);
+
+  return (
+    <MemberPageShell title="Mes participations">
+      {loading ? (
+        <Empty text="Chargement..." />
+      ) : rows.length ? (
+        <div className="space-y-4">
+          {rows.map((registration) => (
+            <Card key={`${registration.source}-${registration.id}`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold uppercase tracking-wide text-gray-500">
+                    Participation · {registration.type}
+                  </div>
+                  <h3 className="mt-1 break-words text-lg font-black">{registration.title}</h3>
+                </div>
+                <StatusBadge status={registration.status} attended />
+              </div>
+
+              <div className="mt-4 grid gap-3 text-sm md:grid-cols-2">
+                <div>
+                  <CalendarDays className="mr-2 inline" size={16} />
+                  {formatDate(registration.start_at)}
+                </div>
+                {registration.location && (
+                  <div>
+                    <MapPin className="mr-2 inline" size={16} />
+                    {registration.location}
+                  </div>
+                )}
+                <div>
+                  <CheckCircle2 className="mr-2 inline" size={16} />
+                  Présence validée
+                </div>
+                <div>
+                  <Clock3 className="mr-2 inline" size={16} />
+                  Check-in : {formatDate(registration.checked_in_at)}
+                </div>
+                <div>
+                  <QrCode className="mr-2 inline" size={16} />
+                  Méthode : {registration.attendance_method || "—"}
+                </div>
+                <div>
+                  <IdCard className="mr-2 inline" size={16} />
+                  Inscription : {registration.registration_code || "—"}
+                </div>
+              </div>
+
+              {registration.source === "event" && registration.slug && (
+                <Link
+                  className="mt-4 inline-block text-sm font-semibold text-tcc-pink"
+                  to={`/evenements/${registration.slug}`}
+                >
+                  Voir l'événement →
+                </Link>
+              )}
+              {registration.source === "training" && registration.slug && (
+                <Link
+                  className="mt-4 inline-block text-sm font-semibold text-tcc-pink"
+                  to={`/formations/${registration.slug}`}
+                >
+                  Voir la formation →
+                </Link>
+              )}
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Empty text="Aucune participation validée. Une inscription ne vaut pas présence : seules les présences enregistrées apparaissent ici." />
+      )}
+    </MemberPageShell>
+  );
 }
 
 export function MyBadgesPage() { const [rows,setRows]=useState<any[]>([]); const [loading,setLoading]=useState(true); useEffect(()=>{me().then(async u=>{if(!u)return;setRows(await loadBadges(u.id));setLoading(false);});},[]); return <MemberPageShell title="Mes badges">{loading?<Empty text="Chargement..."/>:rows.length?<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{rows.map(x=><Card key={x.id}><Award className="text-tcc-pink" size={28}/><h3 className="mt-3 font-black">{x.badge?.name||"Badge TCC-UAM"}</h3><p className="mt-2 text-sm text-gray-500">{x.badge?.description||"Badge obtenu par le membre."}</p><p className="mt-3 text-xs text-gray-500">Obtenu le {formatDate(x.earned_at)}</p></Card>)}</div>:<Empty text="Aucun badge attribué pour le moment."/>}</MemberPageShell>; }

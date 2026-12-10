@@ -23,6 +23,7 @@ export type MemberRegistration = {
   attended?: boolean;
   checked_in_at?: string | null;
   attendance_status?: string | null;
+  attendance_method?: string | null;
 };
 
 export function fullName(profile: any) {
@@ -81,15 +82,25 @@ export async function loadMemberRegistrations(userId: string): Promise<MemberReg
   const eventMap = new Map((eventRows.data || []).map((x: any) => [x.id, x]));
   const trainingMap = new Map((trainingRows.data || []).map((x: any) => [x.id, x]));
 
-  const eventAttendances = events.length
-    ? (await supabase.from("event_attendances").select("registration_id,checked_in_at,status").in("registration_id", (eventRegs || []).map((r: any) => r.id))).data || []
-    : [];
-  const attendanceMap = new Map(eventAttendances.map((a: any) => [a.registration_id, a]));
+  const eventRegistrationIds = (eventRegs || []).map((r: any) => r.id);
+  const trainingRegistrationIds = (trainingRegs || []).map((r: any) => r.id);
+
+  const [{ data: eventAttendances }, { data: trainingAttendances }] = await Promise.all([
+    eventRegistrationIds.length
+      ? supabase.from("event_attendances").select("registration_id,checked_in_at,status,method").in("registration_id", eventRegistrationIds)
+      : Promise.resolve({ data: [] as any[] }),
+    trainingRegistrationIds.length
+      ? supabase.from("training_attendances").select("registration_id,checked_in_at,status,method").in("registration_id", trainingRegistrationIds)
+      : Promise.resolve({ data: [] as any[] }),
+  ]);
+
+  const eventAttendanceMap = new Map((eventAttendances || []).map((a: any) => [a.registration_id, a]));
+  const trainingAttendanceMap = new Map((trainingAttendances || []).map((a: any) => [a.registration_id, a]));
 
   return [
     ...(eventRegs || []).map((r: any) => {
       const event = eventMap.get(r.event_id) as any;
-      const attendance = attendanceMap.get(r.id) as any;
+      const attendance = eventAttendanceMap.get(r.id) as any;
       return {
         id: r.id,
         user_id: r.user_id,
@@ -109,10 +120,12 @@ export async function loadMemberRegistrations(userId: string): Promise<MemberReg
         attended: !!attendance,
         checked_in_at: attendance?.checked_in_at || null,
         attendance_status: attendance?.status || null,
+        attendance_method: attendance?.method || null,
       };
     }),
     ...(trainingRegs || []).map((r: any) => {
       const training = trainingMap.get(r.training_id) as any;
+      const attendance = trainingAttendanceMap.get(r.id) as any;
       return {
         id: r.id,
         user_id: r.user_id,
@@ -131,6 +144,10 @@ export async function loadMemberRegistrations(userId: string): Promise<MemberReg
         cancelled_at: r.cancelled_at || null,
         progress: r.progress ?? 0,
         completed_at: r.completed_at || null,
+        attended: !!attendance,
+        checked_in_at: attendance?.checked_in_at || null,
+        attendance_status: attendance?.status || null,
+        attendance_method: attendance?.method || null,
       };
     }),
   ].sort((a, b) => new Date(b.registered_at || 0).getTime() - new Date(a.registered_at || 0).getTime());

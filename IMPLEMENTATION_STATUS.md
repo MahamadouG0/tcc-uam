@@ -12,9 +12,9 @@
 - Activités / événements (schéma + lecture publique + écriture staff)
 - Inscription événement transactionnelle via RPC
 - QR token sécurisé côté serveur
-- Présence via QR / public ID / téléphone via RPC
+- Présence via QR / public ID / téléphone via RPC (événements + formations)
 - Badges + attribution à compléter par worker/trigger métier
-- Formations / inscriptions
+- Formations / inscriptions / tickets QR / présence
 - Certificats, numéros uniques, vérification publique
 - Génération PDF certificat + QR via Edge Function
 - Storage et policies de base
@@ -48,3 +48,12 @@
 - tests E2E et audit sécurité
 - pagination avancée et filtres admin
 - OpenGraph dynamique côté serveur si SEO social avancé requis
+
+## Dernière amélioration — administration des participations
+- `/admin/participations` centralise désormais les présences validées des événements et des formations.
+- Recherche par membre, identifiant public, email ou contenu.
+- Filtres par type de contenu et méthode de contrôle.
+- Compteurs Total / Événements / Formations / QR.
+- Export CSV unifié.
+- Actualisation manuelle des données.
+- Affichage du nom complet, identifiant public, contenu, présence, méthode et date/heure.
