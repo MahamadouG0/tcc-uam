@@ -74,9 +74,10 @@ export function ScannerPage() {
     setScanned({ ...ticket, member });
     setMsg('Ticket reconnu. Validation de la présence...');
 
-    const { data: checkedIn, error } = await supabase.rpc('check_in_participant', {
+    const { data: checkedIn, error } = await supabase.rpc('check_in_registration', {
       p_qr_token: cleanToken,
-      p_event_id: null,
+      p_content_type: null,
+      p_content_id: null,
       p_public_id: null,
       p_phone: null,
     });
@@ -145,6 +146,9 @@ export function ScannerPage() {
 
               <div className="mt-4 space-y-3 text-sm">
                 <p className="font-semibold">{scanned.title}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-tcc-pink">
+                  {scanned.content_type === 'training' ? 'Formation' : 'Événement'}
+                </p>
                 <div><IdCard className="mr-2 inline" size={15} />{scanned.registration_code || '—'}</div>
                 <div><CalendarDays className="mr-2 inline" size={15} />{formatDate(scanned.registered_at)}</div>
                 {scanned.member?.city && <div><MapPin className="mr-2 inline" size={15} />{scanned.member.city}</div>}

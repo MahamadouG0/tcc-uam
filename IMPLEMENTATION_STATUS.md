@@ -57,3 +57,12 @@
 - Export CSV unifié.
 - Actualisation manuelle des données.
 - Affichage du nom complet, identifiant public, contenu, présence, méthode et date/heure.
+
+## Dernière amélioration — contrôle de présence unifié
+- `/admin/presence` devient un espace complet de contrôle et d'historique.
+- Sélection du type Événement / Formation et du contenu concerné.
+- Contrôle manuel par QR/token, identifiant public ou téléphone.
+- Historique unifié des contrôles avec membre, contenu, type, date/heure, méthode et statut.
+- Nouvelle table `training_attendances` pour distinguer correctement inscription et présence aux formations.
+- Nouvelle RPC `check_in_registration` pour centraliser le contrôle de présence des événements et formations.
+- Le scanner caméra `/scanner` utilise désormais la RPC unifiée et peut contrôler les tickets des deux types de contenu.

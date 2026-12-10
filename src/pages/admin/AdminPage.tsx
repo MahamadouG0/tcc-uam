@@ -115,8 +115,200 @@ function ParticipationsAdmin(){
     <Card>{loading?<div className="py-10 text-center text-sm text-gray-500">Chargement des participations...</div>:filtered.length?<div className="overflow-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead><tr className="border-b"><th className="p-3">Membre</th><th className="p-3">Type</th><th className="p-3">Contenu</th><th className="p-3">Présence</th><th className="p-3">Méthode</th><th className="p-3">Date / heure</th></tr></thead><tbody>{filtered.map(x=><tr key={`${x.type}-${x.id}`} className="border-b last:border-0"><td className="p-3"><div className="font-semibold">{x.profile?.display_name||`${x.profile?.first_name||''} ${x.profile?.last_name||''}`.trim()||'—'}</div><div className="text-xs text-gray-500">{x.profile?.public_id||'—'}</div></td><td className="p-3"><span className="rounded-full border px-2 py-1 text-xs">{x.typeLabel}</span></td><td className="p-3"><div className="font-medium">{x.content?.title||'—'}</div><div className="text-xs text-gray-500">{x.content?.location||'En ligne'}</div></td><td className="p-3"><span className="font-semibold text-green-600">Présent</span></td><td className="p-3">{label(x.method)}</td><td className="p-3 whitespace-nowrap">{x.checked_in_at?new Date(x.checked_in_at).toLocaleString('fr-FR'):'—'}</td></tr>)}</tbody></table></div>:<Empty text="Aucune participation validée pour ces critères."/>}</Card>
   </Section>
 }
-function PresenceAdmin(){return <Section title=""><AdminHeader title="Contrôle de présence"/><Card><div className="text-center py-8"><QrCode size={54} className="mx-auto mb-4 text-tcc-pink"/><h2 className="text-xl font-black">Scanner une présence</h2><p className="mx-auto mt-2 max-w-xl text-sm text-gray-500">Utilisez le scanner pour contrôler les QR codes des participants. Le contrôle manuel est également disponible depuis chaque événement.</p><Link to="/scanner"><Button className="mt-5">Ouvrir le scanner</Button></Link></div></Card></Section>}
+function PresenceAdmin(){
+  const [events,setEvents]=useState<any[]>([]);
+  const [trainings,setTrainings]=useState<any[]>([]);
+  const [history,setHistory]=useState<any[]>([]);
+  const [contentType,setContentType]=useState<'event'|'training'>('event');
+  const [contentId,setContentId]=useState('');
+  const [method,setMethod]=useState<'qr'|'public_id'|'phone'|'manual'>('public_id');
+  const [identifier,setIdentifier]=useState('');
+  const [q,setQ]=useState('');
+  const [loading,setLoading]=useState(true);
+  const [checking,setChecking]=useState(false);
+  const [message,setMessage]=useState('');
+  const [refreshing,setRefreshing]=useState(false);
 
+  const load=async()=>{
+    setRefreshing(true);
+    try{
+      const [{data:e},{data:t},{data:ea},{data:ta}]=await Promise.all([
+        supabase.from('events').select('id,title,start_at,location,status').order('start_at',{ascending:false}).limit(300),
+        supabase.from('trainings').select('id,title,start_at,status').order('start_at',{ascending:false}).limit(300),
+        supabase.from('event_attendances').select('id,event_id,registration_id,user_id,checked_in_at,checked_in_by,method,status').order('checked_in_at',{ascending:false}).limit(300),
+        supabase.from('training_attendances').select('id,training_id,registration_id,user_id,checked_in_at,checked_in_by,method,status').order('checked_in_at',{ascending:false}).limit(300),
+      ]);
+      setEvents(e||[]);
+      setTrainings(t||[]);
+
+      const raw=[
+        ...(ea||[]).map((x:any)=>({...x,content_type:'event',content_id:x.event_id})),
+        ...(ta||[]).map((x:any)=>({...x,content_type:'training',content_id:x.training_id})),
+      ].sort((a,b)=>new Date(b.checked_in_at).getTime()-new Date(a.checked_in_at).getTime()).slice(0,500);
+
+      const userIds=[...new Set(raw.map(x=>x.user_id).filter(Boolean))];
+      const {data:profiles}=userIds.length
+        ? await supabase.from('profiles').select('id,public_id,display_name,first_name,last_name').in('id',userIds)
+        : {data:[]};
+      const allEvents=e||[];
+      const allTrainings=t||[];
+      setHistory(raw.map(x=>({
+        ...x,
+        profile:(profiles||[]).find((p:any)=>p.id===x.user_id),
+        content:x.content_type==='event'
+          ? allEvents.find((v:any)=>v.id===x.content_id)
+          : allTrainings.find((v:any)=>v.id===x.content_id),
+      })));
+    }finally{
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(()=>{load()},[]);
+
+  const selectedItems=contentType==='event'?events:trainings;
+
+  async function checkPresence(){
+    const value=identifier.trim();
+    if(!contentId)return setMessage(`Sélectionnez ${contentType==='event'?'un événement':'une formation'}.`);
+    if(!value)return setMessage('Saisissez un identifiant de membre ou un token QR.');
+    setChecking(true);
+    setMessage('Contrôle en cours...');
+    try{
+      const {data,error}=await supabase.rpc('check_in_registration',{
+        p_qr_token:method==='qr'?value:null,
+        p_content_type:contentType,
+        p_content_id:contentId,
+        p_public_id:method==='public_id'||method==='manual'?value:null,
+        p_phone:method==='phone'?value:null,
+        p_method:method,
+      });
+      if(error){
+        const code=error.message||'';
+        if(code.includes('ALREADY_CHECKED_IN')) setMessage('Cette inscription a déjà été enregistrée comme présente.');
+        else if(code.includes('REGISTRATION_NOT_FOUND')) setMessage('Aucune inscription correspondante pour ce contenu.');
+        else setMessage(`Échec du contrôle : ${code}`);
+        return;
+      }
+      setMessage(`Présence enregistrée. ${data?.content_type==='training'?'Formation':'Événement'} — contrôle ${data?.method||method}.`);
+      setIdentifier('');
+      await load();
+    }finally{
+      setChecking(false);
+    }
+  }
+
+  const filtered=history.filter(r=>{
+    const name=r.profile?.display_name||`${r.profile?.first_name||''} ${r.profile?.last_name||''}`.trim();
+    const haystack=`${name} ${r.profile?.public_id||''} ${r.content?.title||''} ${r.method||''} ${r.status||''}`.toLowerCase();
+    return haystack.includes(q.toLowerCase());
+  });
+
+  const presentEvents=history.filter(x=>x.content_type==='event').length;
+  const presentTrainings=history.filter(x=>x.content_type==='training').length;
+
+  return <Section title="">
+    <AdminHeader
+      title="Contrôle de présence"
+      action={<div className="flex flex-wrap gap-2">
+        <Link to="/scanner"><Button><QrCode size={16} className="mr-2 inline"/>Scanner QR</Button></Link>
+        <Button onClick={load} disabled={refreshing}><RefreshCw size={16} className={`mr-2 inline ${refreshing?'animate-spin':''}`}/>Actualiser</Button>
+      </div>}
+    />
+
+    <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <Card><div className="text-sm text-gray-500">Contrôles récents</div><div className="mt-1 text-3xl font-black">{history.length}</div></Card>
+      <Card><div className="text-sm text-gray-500">Événements</div><div className="mt-1 text-3xl font-black">{presentEvents}</div></Card>
+      <Card><div className="text-sm text-gray-500">Formations</div><div className="mt-1 text-3xl font-black">{presentTrainings}</div></Card>
+    </div>
+
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+      <Card>
+        <div className="mb-4">
+          <h2 className="font-black">Contrôle manuel</h2>
+          <p className="mt-1 text-sm text-gray-500">Choisissez le contenu puis contrôlez le membre par QR, identifiant public ou téléphone.</p>
+        </div>
+
+        <div className="space-y-3">
+          <label className="block text-sm font-semibold">Type de contenu
+            <select className={input} value={contentType} onChange={e=>{setContentType(e.target.value as 'event'|'training');setContentId('')}}>
+              <option value="event">Événement</option>
+              <option value="training">Formation</option>
+            </select>
+          </label>
+
+          <label className="block text-sm font-semibold">{contentType==='event'?'Événement':'Formation'}
+            <select className={input} value={contentId} onChange={e=>setContentId(e.target.value)}>
+              <option value="">Sélectionner...</option>
+              {selectedItems.map((item:any)=><option key={item.id} value={item.id}>{item.title}</option>)}
+            </select>
+          </label>
+
+          <label className="block text-sm font-semibold">Méthode
+            <select className={input} value={method} onChange={e=>setMethod(e.target.value as any)}>
+              <option value="qr">QR Code / token</option>
+              <option value="public_id">Identifiant public</option>
+              <option value="phone">Téléphone</option>
+              <option value="manual">Contrôle manuel</option>
+            </select>
+          </label>
+
+          <label className="block text-sm font-semibold">
+            {method==='qr'?'Token QR':method==='phone'?'Téléphone':'Identifiant public'}
+            <input
+              className={input}
+              value={identifier}
+              onChange={e=>setIdentifier(e.target.value)}
+              onKeyDown={e=>{if(e.key==='Enter')checkPresence()}}
+              placeholder={method==='qr'?'Collez le token du QR':method==='phone'?'+227...':'TCC-UAM-000001'}
+            />
+          </label>
+
+          <Button className="w-full" onClick={checkPresence} disabled={checking||!contentId||!identifier.trim()}>
+            {checking?'Contrôle en cours...':'Enregistrer la présence'}
+          </Button>
+
+          {message&&<div className="rounded-xl bg-gray-50 p-3 text-sm dark:bg-gray-800">{message}</div>}
+
+          <Link to="/scanner" className="block text-center text-sm font-semibold text-tcc-pink hover:underline">
+            Ouvrir le scanner caméra
+          </Link>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-black">Historique des contrôles</h2>
+            <p className="text-sm text-gray-500">Les derniers contrôles événements et formations.</p>
+          </div>
+          <div className="w-full sm:w-72"><SearchBox value={q} onChange={setQ} placeholder="Membre, ID, contenu, méthode..."/></div>
+        </div>
+
+        {loading?<div className="py-10 text-center text-sm text-gray-500">Chargement...</div>:
+        filtered.length?<div className="overflow-auto">
+          <table className="w-full min-w-[850px] text-left text-sm">
+            <thead><tr className="border-b dark:border-gray-700">
+              <th className="p-3">Membre</th><th className="p-3">Contenu</th><th className="p-3">Type</th><th className="p-3">Date / heure</th><th className="p-3">Méthode</th><th className="p-3">Statut</th>
+            </tr></thead>
+            <tbody>{filtered.map(r=>{
+              const name=r.profile?.display_name||`${r.profile?.first_name||''} ${r.profile?.last_name||''}`.trim()||r.profile?.public_id||'Membre';
+              return <tr key={`${r.content_type}-${r.id}`} className="border-b align-top dark:border-gray-800">
+                <td className="p-3"><div className="font-semibold break-words">{name}</div><div className="text-xs text-gray-500 break-all">{r.profile?.public_id||'—'}</div></td>
+                <td className="p-3 font-semibold">{r.content?.title||'—'}</td>
+                <td className="p-3">{r.content_type==='training'?'Formation':'Événement'}</td>
+                <td className="p-3 whitespace-nowrap">{new Date(r.checked_in_at).toLocaleString('fr-FR')}</td>
+                <td className="p-3">{r.method==='qr'?'QR Code':r.method==='public_id'?'ID public':r.method==='phone'?'Téléphone':'Manuel'}</td>
+                <td className="p-3"><span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800 dark:bg-green-950/30 dark:text-green-300">{label(r.status||'present')}</span></td>
+              </tr>
+            })}</tbody>
+          </table>
+        </div>:<Empty text="Aucun contrôle de présence trouvé."/>}
+      </Card>
+    </div>
+  </Section>
+}
 function CertificatesAdmin(){const [rows,setRows]=useState<any[]>([]),[q,setQ]=useState('');const load=async()=>{const {data}=await supabase.from('certificates').select('*').order('issued_at',{ascending:false}).limit(500);const ids=[...new Set((data||[]).map(x=>x.user_id))];let p:any[]=[];if(ids.length){const {data:pp}=await supabase.from('profiles').select('id,public_id,display_name').in('id',ids);p=pp||[]}setRows((data||[]).map(x=>({...x,profile:p.find(y=>y.id===x.user_id)})))};useEffect(()=>{load()},[]);async function toggle(r:any){await supabase.from('certificates').update({status:r.status==='valid'?'revoked':'valid'}).eq('id',r.id);load()}const f=rows.filter(r=>`${r.certificate_number} ${r.title} ${r.profile?.display_name||''} ${r.profile?.public_id||''}`.toLowerCase().includes(q.toLowerCase()));return <Section title=""><AdminHeader title="Certificats" action={<Button onClick={()=>csvDownload('certificats-tcc-uam.csv',f.map(x=>({numero:x.certificate_number,titre:x.title,membre:x.profile?.display_name,statut:x.status,date:x.issued_at}))) }><Download size={16} className="mr-2 inline"/>CSV</Button>}/><SearchBox value={q} onChange={setQ} placeholder="Numéro, titre, membre..."/><Card className="mt-4">{f.length?<div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="p-3">Certificat</th><th className="p-3">Membre</th><th className="p-3">Date</th><th className="p-3">Statut</th><th className="p-3"></th></tr></thead><tbody>{f.map(r=><tr key={r.id} className="border-b"><td className="p-3"><b>{r.certificate_number}</b><div className="text-xs text-gray-500">{r.title}</div></td><td className="p-3">{r.profile?.display_name||r.profile?.public_id||'—'}</td><td className="p-3">{new Date(r.issued_at).toLocaleDateString('fr-FR')}</td><td className="p-3">{label(r.status)}</td><td className="p-3 text-right"><Button onClick={()=>toggle(r)}>{r.status==='valid'?'Révoquer':'Réactiver'}</Button></td></tr>)}</tbody></table></div>:<Empty text="Aucun certificat."/>}</Card></Section>}
 
 function BadgesAdmin(){const [rows,setRows]=useState<any[]>([]),[edit,setEdit]=useState<any>(null);const load=async()=>{const {data}=await supabase.from('badges').select('*').order('created_at',{ascending:false});setRows(data||[])};useEffect(()=>{load()},[]);async function save(f:any){const p={...f,slug:f.slug||slugify(f.name),criteria:typeof f.criteria==='string'?JSON.parse(f.criteria||'{}'):f.criteria};if(edit?.id)await supabase.from('badges').update(p).eq('id',edit.id);else await supabase.from('badges').insert(p);setEdit(null);load()}async function del(id:string){if(confirm('Supprimer ce badge ?')){await supabase.from('badges').delete().eq('id',id);load()}}return <Section title=""><AdminHeader title="Badges" action={<Button onClick={()=>setEdit({criteria:{}})}><Plus size={16} className="mr-2 inline"/>Nouveau badge</Button>}/><div className="grid gap-3 md:grid-cols-2">{rows.map(r=><Card key={r.id}><div className="flex justify-between"><div><div className="font-bold">{r.name}</div><div className="text-sm text-gray-500">{r.description||'—'}</div></div><ActionButtons onEdit={()=>setEdit({...r,criteria:JSON.stringify(r.criteria||{},null,2)})} onDelete={()=>del(r.id)}/></div></Card>)}{!rows.length&&<Empty text="Aucun badge."/>}</div>{edit&&<Modal title={edit.id?'Modifier le badge':'Nouveau badge'} onClose={()=>setEdit(null)}><div className="space-y-3"><label>Nom<input className={input} value={edit.name||''} onChange={e=>setEdit({...edit,name:e.target.value})}/></label><label>Slug<input className={input} value={edit.slug||''} onChange={e=>setEdit({...edit,slug:e.target.value})}/></label><label>Description<textarea className={input} value={edit.description||''} onChange={e=>setEdit({...edit,description:e.target.value})}/></label><label>Critères JSON<textarea className={input} rows={6} value={typeof edit.criteria==='string'?edit.criteria:JSON.stringify(edit.criteria||{},null,2)} onChange={e=>setEdit({...edit,criteria:e.target.value})}/></label><div className="flex justify-end"><Button onClick={()=>save(edit)}>Enregistrer</Button></div></div></Modal>}</Section>}
