@@ -87,3 +87,11 @@
 - L'espace membre « Mes certificats » permet d'ouvrir, imprimer et vérifier chaque certificat valide.
 - Vérification publique normalisée et insensible à la casse sur le numéro du certificat.
 - Migration: `202612100003_certificate_center.sql`.
+
+## Notifications — 2026-12-10
+- Centre membre `/notifications` fonctionnel avec liste, filtres Toutes/Non lues et marquage lu.
+- Compteur de notifications non lues dans l'en-tête et menu mobile.
+- Mise à jour temps réel via Supabase Realtime.
+- Notifications système pour inscriptions événement/formation, présence, badge obtenu et certificat émis.
+- Notification manuelle administration conservée.
+- Migration: `202612100004_notifications_center.sql`.

@@ -360,5 +360,42 @@ export function MyBadgesPage() { const [rows,setRows]=useState<any[]>([]); const
 
 export function MyCertificatesPage() { const [rows,setRows]=useState<any[]>([]); const [loading,setLoading]=useState(true); useEffect(()=>{me().then(async u=>{if(!u)return;setRows(await loadCertificates(u.id));setLoading(false);});},[]); return <MemberPageShell title="Mes certificats"><p className="mb-5 text-sm text-gray-500">Consultez, imprimez et vérifiez vos certificats officiels TCC-UAM.</p>{loading?<Empty text="Chargement..."/>:rows.length?<div className="grid gap-4 md:grid-cols-2">{rows.map(x=><Card key={x.id}><Award className="text-tcc-pink" size={28}/><h3 className="mt-3 text-lg font-black break-words">{x.title}</h3><p className="mt-2 text-sm text-gray-500">N° {x.certificate_number}</p><p className="mt-1 text-sm text-gray-500">Émis le {formatDate(x.issued_at)}</p><div className="mt-2"><StatusBadge status={x.status}/></div><div className="mt-4 flex flex-wrap gap-2">{x.status === "valid" && <Link className="rounded-xl bg-gray-900 px-3 py-2 text-sm font-semibold text-white dark:bg-white dark:text-gray-900" to={`/certificats/${x.certificate_number}`}>Voir / imprimer</Link>}{x.pdf_url&&<a className="rounded-xl border px-3 py-2 text-sm font-semibold" href={x.pdf_url} target="_blank" rel="noreferrer"><ExternalLink className="mr-1 inline" size={15}/>PDF</a>}<Link className="rounded-xl border px-3 py-2 text-sm font-semibold" to={`/certificats/verifier/${x.certificate_number}`}>Vérifier</Link></div></Card>)}</div>:<Empty text="Aucun certificat disponible."/>}</MemberPageShell>; }
 
-export function NotificationsPage() { return <MemberPageShell title="Notifications"><Empty text="Aucune notification."/></MemberPageShell>; }
+export function NotificationsPage() {
+  const [rows,setRows]=useState<any[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [filter,setFilter]=useState("all");
+  async function load(){
+    const u=await me(); if(!u)return;
+    const {data,error}=await supabase.from("notifications").select("*").eq("user_id",u.id).order("created_at",{ascending:false}).limit(100);
+    if(error) console.error("Erreur notifications:",error);
+    setRows(data||[]); setLoading(false);
+  }
+  useEffect(()=>{
+    let channel:any;
+    me().then(async u=>{
+      if(!u)return; await load();
+      channel=supabase.channel(`member-notifications-${u.id}`).on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:`user_id=eq.${u.id}`},()=>load()).subscribe();
+    });
+    return()=>{if(channel)supabase.removeChannel(channel);};
+  },[]);
+  async function markRead(id?:string){
+    const u=await me(); if(!u)return;
+    if(id) await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("id",id).eq("user_id",u.id);
+    else await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("user_id",u.id).is("read_at",null);
+    load();
+  }
+  const filtered=filter==="unread"?rows.filter(x=>!x.read_at):rows;
+  return <MemberPageShell title="Notifications">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm text-gray-500">Retrouvez ici les confirmations, présences, badges et certificats liés à votre activité TCC-UAM.</p>
+      <div className="flex gap-2">
+        <button onClick={()=>setFilter("all")} className={`rounded-xl border px-3 py-2 text-sm font-semibold ${filter==="all"?"bg-gray-900 text-white dark:bg-white dark:text-gray-900":""}`}>Toutes</button>
+        <button onClick={()=>setFilter("unread")} className={`rounded-xl border px-3 py-2 text-sm font-semibold ${filter==="unread"?"bg-gray-900 text-white dark:bg-white dark:text-gray-900":""}`}>Non lues</button>
+        {rows.some(x=>!x.read_at)&&<button onClick={()=>markRead()} className="rounded-xl border px-3 py-2 text-sm font-semibold">Tout marquer comme lu</button>}
+      </div>
+    </div>
+    {loading?<Empty text="Chargement..."/>:filtered.length?<div className="space-y-3">{filtered.map(x=><button key={x.id} onClick={()=>!x.read_at&&markRead(x.id)} className={`w-full rounded-2xl border p-4 text-left transition hover:shadow-sm ${x.read_at?"bg-white dark:bg-[#11161d]":"border-tcc-pink/40 bg-tcc-pink/5"}`}>
+      <div className="flex items-start gap-3"><div className="mt-1 rounded-xl bg-gray-100 p-2 dark:bg-gray-800"><Bell size={17}/></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold break-words">{x.title}</h3>{!x.read_at&&<span className="rounded-full bg-tcc-pink px-2 py-1 text-[10px] font-bold text-white">NOUVELLE</span>}</div><p className="mt-1 text-sm text-gray-600 dark:text-gray-300 break-words">{x.message}</p><p className="mt-2 text-xs text-gray-500">{formatDate(x.created_at)}</p></div></div>
+    </button>)}</div>:<Empty text={filter==="unread"?"Aucune notification non lue.":"Aucune notification pour le moment."}/>}
+  </MemberPageShell>; }
 export function SettingsPage() { return <MemberPageShell title="Paramètres"><Empty text="Préférences du compte et de confidentialité."/></MemberPageShell>; }
