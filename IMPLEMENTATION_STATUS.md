@@ -95,3 +95,13 @@
 - Notifications système pour inscriptions événement/formation, présence, badge obtenu et certificat émis.
 - Notification manuelle administration conservée.
 - Migration: `202612100004_notifications_center.sql`.
+
+## 2026-12-10 — Rappels et communications
+- Centre de notifications enrichi avec historique administratif.
+- Recherche et filtres par membre, type et état lu/non lu.
+- Rappels in-app préparables à 24 h et 1 h pour les inscriptions aux événements et formations.
+- RPC `send_upcoming_event_reminders`.
+- RPC `send_upcoming_training_reminders`.
+- RPC `send_all_upcoming_reminders`.
+- Rappels idempotents via une clé dans `notifications.data`.
+- Métadonnée `channel=in_app` prévue pour préparer ultérieurement l'envoi email.
