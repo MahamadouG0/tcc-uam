@@ -4,3 +4,6 @@ dist
 .DS_Store
 .supabase
 tsconfig.app.tsbuildinfo
+.env
+.env.local
+.env.*.local

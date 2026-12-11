@@ -7,3 +7,5 @@ verify_jwt = true
 verify_jwt = true
 [functions.send-event-email]
 verify_jwt = true
+[functions.send-notification-emails]
+verify_jwt = true

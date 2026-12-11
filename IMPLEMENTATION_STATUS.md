@@ -105,3 +105,10 @@
 - RPC `send_all_upcoming_reminders`.
 - Rappels idempotents via une clé dans `notifications.data`.
 - Métadonnée `channel=in_app` prévue pour préparer ultérieurement l'envoi email.
+
+## Distribution email — 2026-12-10
+- File `email_deliveries` pour tracer pending/sending/sent/failed.
+- Chaque notification créée est automatiquement mise en file email.
+- Edge Function `send-notification-emails` pour distribuer la file via Resend.
+- Administration: bouton d'envoi, filtres par état email et historique des erreurs.
+- Secrets requis côté Supabase: `RESEND_API_KEY`, `EMAIL_FROM`, `PUBLIC_SITE_URL`.

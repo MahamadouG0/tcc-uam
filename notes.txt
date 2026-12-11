@@ -46,5 +46,12 @@ supabase db query --remote "SELECT title, slug, status FROM public.trainings ORD
 supabase db query --remote --file .\supabase\seed.sql
 
 
+Les Activités et Formations doivent se trouver dans Evennement, 
+Maintenant les onglets seront:
+Acueil, Communauté, Evennements, Partenariatn, Ressources, Archives
+
+
+
+
 
 

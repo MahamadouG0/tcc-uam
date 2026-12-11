@@ -5,7 +5,7 @@ import { SocialLinks, EMPTY_SOCIALS, type SocialLinksMap, type SocialPlatform } 
 import { Section, Card, Empty, Button } from '../../components/ui/UI';
 import {
   Activity, Archive, Award, Bell, BookOpen, CalendarDays, CheckCircle2, ChevronLeft,
-  ClipboardList, Download, Edit3, GraduationCap, History, Plus, QrCode, RefreshCw,
+  ClipboardList, Download, Edit3, GraduationCap, History, Mail, Plus, QrCode, RefreshCw,
   ShieldCheck, Trash2, UserCog, Users, UsersRound, XCircle
 } from 'lucide-react';
 
@@ -135,7 +135,86 @@ function CommissionsAdmin(){const [rows,setRows]=useState<any[]>([]),[years,setY
 
 function VolunteersAdmin(){const [rows,setRows]=useState<any[]>([]),[events,setEvents]=useState<any[]>([]),[q,setQ]=useState('');useEffect(()=>{(async()=>{const [{data:v},{data:e}]=await Promise.all([supabase.from('volunteer_assignments').select('*').order('date',{ascending:false}),supabase.from('events').select('id,title')]);const ids=[...new Set((v||[]).map(x=>x.user_id))];let p:any[]=[];if(ids.length){const {data}=await supabase.from('profiles').select('id,public_id,display_name').in('id',ids);p=data||[]}setEvents(e||[]);setRows((v||[]).map(x=>({...x,profile:p.find(y=>y.id===x.user_id)})))})()},[]);const f=rows.filter(x=>`${x.profile?.display_name||''} ${x.profile?.public_id||''} ${x.mission||''}`.toLowerCase().includes(q.toLowerCase()));return <Section title=""><AdminHeader title="Bénévoles" action={<Link to="/admin/evenements"><Button>Gérer les affectations via les événements</Button></Link>}/><SearchBox value={q} onChange={setQ}/><Card className="mt-4">{f.length?<div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="p-3">Bénévole</th><th className="p-3">Événement</th><th className="p-3">Mission</th><th className="p-3">Date</th><th className="p-3">Statut</th></tr></thead><tbody>{f.map(x=><tr key={x.id} className="border-b"><td className="p-3">{x.profile?.display_name||x.profile?.public_id||'—'}</td><td className="p-3">{events.find(e=>e.id===x.event_id)?.title||'—'}</td><td className="p-3">{x.mission||'—'}</td><td className="p-3">{x.date||'—'}</td><td className="p-3">{x.status||'—'}</td></tr>)}</tbody></table></div>:<Empty text="Aucune affectation bénévole."/>}</Card></Section>}
 
-function NotificationsAdmin(){const [users,setUsers]=useState<any[]>([]),[f,setF]=useState({user_id:'',type:'announcement',title:'',message:''}),[sent,setSent]=useState(0),[rows,setRows]=useState<any[]>([]),[q,setQ]=useState(''),[typeFilter,setTypeFilter]=useState('all'),[readFilter,setReadFilter]=useState('all'),[reminderBusy,setReminderBusy]=useState(false),[reminderResult,setReminderResult]=useState('');const load=async()=>{const {data}=await supabase.from('notifications').select('id,user_id,type,title,message,read_at,created_at,data,profiles(display_name,public_id)').order('created_at',{ascending:false}).limit(500);setRows(data||[])};useEffect(()=>{Promise.all([supabase.from('profiles').select('id,public_id,display_name').order('display_name').limit(1000),load()]).then(([u])=>setUsers(u.data||[]))},[]);async function send(){if(!f.title||!f.message)return alert('Titre et message requis.');const targets=f.user_id?[f.user_id]:users.map(u=>u.id);if(!targets.length)return;const {error}=await supabase.from('notifications').insert(targets.map(user_id=>({...f,user_id,data:{source:'admin_manual',channel:'in_app'}})));if(error)alert(error.message);else{setSent(targets.length);setF({user_id:'',type:'announcement',title:'',message:''});load()}}async function prepareReminders(hours:number){setReminderBusy(true);setReminderResult('');const {data,error}=await supabase.rpc('send_all_upcoming_reminders',{p_hours:hours});setReminderBusy(false);if(error){setReminderResult('Erreur : '+error.message);return}setReminderResult(`${data?.total||0} rappel(s) préparé(s) : ${data?.events||0} événement(s), ${data?.trainings||0} formation(s).`);load()}const filtered=rows.filter(r=>{const text=`${r.title||''} ${r.message||''} ${r.profiles?.display_name||''} ${r.profiles?.public_id||''}`.toLowerCase();return (!q||text.includes(q.toLowerCase()))&&(typeFilter==='all'||r.type===typeFilter)&&(readFilter==='all'||(readFilter==='unread'?!r.read_at:!!r.read_at))});const types=[...new Set(rows.map(r=>r.type).filter(Boolean))];return <Section title=""><AdminHeader title="Notifications"/><div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><Card><div className="space-y-4"><h2 className="font-black">Nouvelle communication</h2><label>Destinataire<select className={input} value={f.user_id} onChange={e=>setF({...f,user_id:e.target.value})}><option value="">Tous les membres</option>{users.map(u=><option key={u.id} value={u.id}>{u.display_name||u.public_id}</option>)}</select></label><label>Type<input className={input} value={f.type} onChange={e=>setF({...f,type:e.target.value})}/></label><label>Titre<input className={input} value={f.title} onChange={e=>setF({...f,title:e.target.value})}/></label><label>Message<textarea className={input} rows={6} value={f.message} onChange={e=>setF({...f,message:e.target.value})}/></label><Button onClick={send}><Bell size={16} className="mr-2 inline"/>Envoyer</Button>{sent>0&&<div className="text-sm text-green-600">Notification envoyée à {sent} membre(s).</div>}<div className="border-t pt-4 dark:border-gray-700"><h3 className="font-bold">Rappels automatiques</h3><p className="mt-1 text-xs text-gray-500">Prépare les rappels in-app des membres déjà inscrits. L'opération est idempotente.</p><div className="mt-3 flex flex-wrap gap-2"><Button disabled={reminderBusy} onClick={()=>prepareReminders(24)}>{reminderBusy?'Préparation...':'Rappels à 24 h'}</Button><Button disabled={reminderBusy} onClick={()=>prepareReminders(1)}>Rappels à 1 h</Button></div>{reminderResult&&<div className="mt-3 text-sm text-green-600">{reminderResult}</div>}</div></div></Card><Card><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-black">Historique des communications</h2><p className="text-xs text-gray-500">Notifications envoyées automatiquement ou manuellement.</p></div><Button onClick={load}><RefreshCw size={15} className="mr-1 inline"/>Actualiser</Button></div><div className="grid gap-2 md:grid-cols-3"><SearchBox value={q} onChange={setQ} placeholder="Membre, titre, message..."/><select className={input} value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="all">Tous les types</option>{types.map(t=><option key={t} value={t}>{t}</option>)}</select><select className={input} value={readFilter} onChange={e=>setReadFilter(e.target.value)}><option value="all">Tous les états</option><option value="unread">Non lues</option><option value="read">Lues</option></select></div><div className="mt-4 overflow-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead><tr className="border-b"><th className="p-3">Date</th><th className="p-3">Membre</th><th className="p-3">Type</th><th className="p-3">Notification</th><th className="p-3">État</th></tr></thead><tbody>{filtered.map(r=><tr key={r.id} className="border-b align-top"><td className="p-3 whitespace-nowrap">{new Date(r.created_at).toLocaleString('fr-FR')}</td><td className="p-3">{r.profiles?.display_name||r.profiles?.public_id||'Membre'}</td><td className="p-3"><span className="rounded-full bg-gray-100 px-2 py-1 text-xs dark:bg-gray-800">{r.type||'info'}</span></td><td className="p-3"><div className="font-semibold break-words">{r.title}</div><div className="mt-1 max-w-md text-xs text-gray-500 break-words">{r.message}</div></td><td className="p-3">{r.read_at?'Lue':'Non lue'}</td></tr>)}</tbody></table>{!filtered.length&&<Empty text="Aucune notification correspondant aux filtres."/>}</div></Card></div></Section>}
+function NotificationsAdmin(){
+ const [users,setUsers]=useState<any[]>([]),[f,setF]=useState({user_id:'',type:'announcement',title:'',message:''}),[sent,setSent]=useState(0),[rows,setRows]=useState<any[]>([]),[q,setQ]=useState(''),[typeFilter,setTypeFilter]=useState('all'),[readFilter,setReadFilter]=useState('all'),[emailFilter,setEmailFilter]=useState('all'),[reminderBusy,setReminderBusy]=useState(false),[emailBusy,setEmailBusy]=useState(false),[retryBusy,setRetryBusy]=useState<string|null>(null),[reminderResult,setReminderResult]=useState(''),[emailResult,setEmailResult]=useState('');
+ const load=async()=>{
+   const {data:notificationsData,error:notificationsError}=await supabase.from('notifications').select('id,user_id,type,title,message,read_at,created_at,data,profiles(display_name,public_id)').order('created_at',{ascending:false}).limit(500);
+   if(notificationsError){console.error(notificationsError);setRows([]);return}
+   const notifications=notificationsData||[];
+   const ids=notifications.map(n=>n.id);
+   let deliveries:any[]=[];
+   if(ids.length){
+     const {data,error}=await supabase.from('email_deliveries').select('id,notification_id,status,attempts,error_message,sent_at,last_attempt_at,provider_message_id').in('notification_id',ids);
+     if(error)console.error(error); else deliveries=data||[];
+   }
+   const byNotification=new Map<string,any>();
+   deliveries.forEach(d=>byNotification.set(d.notification_id,d));
+   setRows(notifications.map(n=>({...n,email_deliveries:byNotification.has(n.id)?[byNotification.get(n.id)]:[]})));
+ };
+ useEffect(()=>{Promise.all([supabase.from('profiles').select('id,public_id,display_name').order('display_name').limit(1000),load()]).then(([u])=>setUsers(u.data||[]))},[]);
+ async function send(){
+   if(!f.title||!f.message)return alert('Titre et message requis.');
+   const targets=f.user_id?[f.user_id]:users.map(u=>u.id); if(!targets.length)return;
+   const {error}=await supabase.from('notifications').insert(targets.map(user_id=>({...f,user_id,data:{source:'admin_manual',channel:'in_app_and_email'}})));
+   if(error)alert(error.message);else{setSent(targets.length);setF({user_id:'',type:'announcement',title:'',message:''});await load()}
+ }
+ async function prepareReminders(hours:number){
+   setReminderBusy(true);setReminderResult('');
+   const {data,error}=await supabase.rpc('send_all_upcoming_reminders',{p_hours:hours});
+   setReminderBusy(false); if(error){setReminderResult('Erreur : '+error.message);return}
+   setReminderResult(`${data?.total||0} rappel(s) préparé(s) : ${data?.events||0} événement(s), ${data?.trainings||0} formation(s).`);await load();
+ }
+ async function sendPendingEmails(){
+   setEmailBusy(true);setEmailResult('');
+   const {data,error}=await supabase.functions.invoke('send-notification-emails',{body:{limit:50}});
+   setEmailBusy(false);
+   if(error){setEmailResult('Erreur : '+error.message);return}
+   if(data?.error){setEmailResult('Erreur : '+data.error);return}
+   setEmailResult(`${data?.sent||0} email(s) envoyé(s), ${data?.failed||0} échec(s), ${data?.skipped||0} ignoré(s).`);await load();
+ }
+ async function retryEmail(row:any){
+   const email=row.email_deliveries?.[0];
+   if(!email?.id||email.status!=='failed')return;
+   setRetryBusy(email.id);setEmailResult('');
+   const {error:updateError}=await supabase.from('email_deliveries').update({status:'pending',error_message:null,sent_at:null}).eq('id',email.id).eq('status','failed');
+   if(updateError){setRetryBusy(null);setEmailResult('Erreur : '+updateError.message);return}
+   const {data,error}=await supabase.functions.invoke('send-notification-emails',{body:{limit:1}});
+   setRetryBusy(null);
+   if(error){setEmailResult('Erreur : '+error.message);await load();return}
+   if(data?.error){setEmailResult('Erreur : '+data.error);await load();return}
+   setEmailResult(`${data?.sent||0} email(s) envoyé(s), ${data?.failed||0} échec(s), ${data?.skipped||0} ignoré(s).`);await load();
+ }
+ const filtered=rows.filter(r=>{
+   const text=`${r.title||''} ${r.message||''} ${r.profiles?.display_name||''} ${r.profiles?.public_id||''}`.toLowerCase();
+   const emailStatus=r.email_deliveries?.[0]?.status||'pending';
+   return (!q||text.includes(q.toLowerCase()))&&(typeFilter==='all'||r.type===typeFilter)&&(readFilter==='all'||(readFilter==='unread'?!r.read_at:!!r.read_at))&&(emailFilter==='all'||emailStatus===emailFilter);
+ });
+ const types=[...new Set(rows.map(r=>r.type).filter(Boolean))];
+ return <Section title=""><AdminHeader title="Notifications"/><div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+   <Card><div className="space-y-4">
+     <h2 className="font-black">Nouvelle communication</h2>
+     <p className="text-xs text-gray-500">Chaque notification est enregistrée dans l’espace membre et placée automatiquement dans la file email.</p>
+     <label>Destinataire<select className={input} value={f.user_id} onChange={e=>setF({...f,user_id:e.target.value})}><option value="">Tous les membres</option>{users.map(u=><option key={u.id} value={u.id}>{u.display_name||u.public_id}</option>)}</select></label>
+     <label>Type<input className={input} value={f.type} onChange={e=>setF({...f,type:e.target.value})}/></label>
+     <label>Titre<input className={input} value={f.title} onChange={e=>setF({...f,title:e.target.value})}/></label>
+     <label>Message<textarea className={input} rows={6} value={f.message} onChange={e=>setF({...f,message:e.target.value})}/></label>
+     <Button onClick={send}><Bell size={16} className="mr-2 inline"/>Créer et notifier</Button>
+     {sent>0&&<div className="text-sm text-green-600">Notification créée pour {sent} membre(s). Les emails sont en attente d’envoi.</div>}
+     <div className="border-t pt-4 dark:border-gray-700"><h3 className="font-bold">Distribution email</h3><p className="mt-1 text-xs text-gray-500">Envoie les emails en attente via le fournisseur configuré côté Supabase.</p><div className="mt-3 flex flex-wrap gap-2"><Button disabled={emailBusy} onClick={sendPendingEmails}><Mail size={15} className="mr-1 inline"/>{emailBusy?'Envoi...':'Envoyer les emails en attente'}</Button></div>{emailResult&&<div className="mt-3 text-sm text-green-600">{emailResult}</div>}<div className="mt-2 text-xs text-gray-500">La fonction traite au maximum 50 emails par lancement.</div></div>
+     <div className="border-t pt-4 dark:border-gray-700"><h3 className="font-bold">Rappels automatiques</h3><p className="mt-1 text-xs text-gray-500">Prépare les rappels in-app et email des membres déjà inscrits.</p><div className="mt-3 flex flex-wrap gap-2"><Button disabled={reminderBusy} onClick={()=>prepareReminders(24)}>{reminderBusy?'Préparation...':'Rappels à 24 h'}</Button><Button disabled={reminderBusy} onClick={()=>prepareReminders(1)}>Rappels à 1 h</Button></div>{reminderResult&&<div className="mt-3 text-sm text-green-600">{reminderResult}</div>}</div>
+   </div></Card>
+   <Card><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-black">Historique des communications</h2><p className="text-xs text-gray-500">État in-app et état de livraison email.</p></div><Button onClick={load}><RefreshCw size={15} className="mr-1 inline"/>Actualiser</Button></div>
+     <div className="grid gap-2 md:grid-cols-4"><SearchBox value={q} onChange={setQ} placeholder="Membre, titre, message..."/><select className={input} value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="all">Tous les types</option>{types.map(t=><option key={t} value={t}>{t}</option>)}</select><select className={input} value={readFilter} onChange={e=>setReadFilter(e.target.value)}><option value="all">Tous les états</option><option value="unread">Non lues</option><option value="read">Lues</option></select><select className={input} value={emailFilter} onChange={e=>setEmailFilter(e.target.value)}><option value="all">Tous les emails</option><option value="pending">En attente</option><option value="sending">En cours</option><option value="sent">Envoyés</option><option value="failed">Échoués</option></select></div>
+     <div className="mt-4 overflow-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead><tr className="border-b"><th className="p-3">Date</th><th className="p-3">Membre</th><th className="p-3">Type</th><th className="p-3">Notification</th><th className="p-3">In-app</th><th className="p-3">Email</th></tr></thead><tbody>{filtered.map(r=>{const email=r.email_deliveries?.[0];return <tr key={r.id} className="border-b align-top"><td className="p-3 whitespace-nowrap">{new Date(r.created_at).toLocaleString('fr-FR')}</td><td className="p-3">{r.profiles?.display_name||r.profiles?.public_id||'Membre'}</td><td className="p-3"><span className="rounded-full bg-gray-100 px-2 py-1 text-xs dark:bg-gray-800">{r.type||'info'}</span></td><td className="p-3"><div className="font-semibold break-words">{r.title}</div><div className="mt-1 max-w-md text-xs text-gray-500 break-words">{r.message}</div></td><td className="p-3">{r.read_at?'Lue':'Non lue'}</td><td className="p-3">
+  <div className="font-semibold">{email?.status==='sent'?'Envoyé':email?.status==='sending'?'En cours':email?.status==='failed'?'Échec':email?.status==='pending'?'En attente':'Non disponible'}</div>
+  {email?.sent_at&&<div className="text-xs text-gray-500">Envoyé le {new Date(email.sent_at).toLocaleString('fr-FR')}</div>}
+  {email?.attempts>0&&<div className="text-xs text-gray-500">Tentatives : {email.attempts}</div>}
+  {email?.error_message&&<div className="max-w-xs break-words text-xs text-red-600">{email.error_message}</div>}
+  {email?.status==='failed'&&<Button className="mt-2" disabled={retryBusy===email.id} onClick={()=>retryEmail(r)}><RefreshCw size={14} className="mr-1 inline"/>{retryBusy===email.id?'Nouvel essai...':'Réessayer'}</Button>}
+</td></tr>})}</tbody></table>{!filtered.length&&<Empty text="Aucune notification correspondant aux filtres."/>}</div>
+   </Card>
+ </div></Section>
+}
 
 function ArchivesAdmin(){
  const [years,setYears]=useState<any[]>([]),[teams,setTeams]=useState<any[]>([]),[members,setMembers]=useState<any[]>([]),[profiles,setProfiles]=useState<any[]>([]);
